@@ -52,7 +52,7 @@ const StandardMapBase: React.FC<StandardMapProps> = ({
 
   const { 
     mapCenter, setMapCenter, mapZoom, setMapZoom, 
-    subRegionCenter, setSubRegionCenter, subRegionZoom, setSubRegionZoom, resetSubRegionView, animateTo 
+    subRegionCenter, setSubRegionCenter, subRegionZoom, setSubRegionZoom, resetSubRegionView, resetWorldView, animateTo
   } = useMapAnimation([0, 0], 1, !!activeCountry);
 
   const { geoData, isLoading, countryBBox } = useDrilldownGeography(activeCountry, setActiveCountry);
@@ -264,9 +264,7 @@ const StandardMapBase: React.FC<StandardMapProps> = ({
     const previous = previousSearchRef.current;
     previousSearchRef.current = { highlightedCountry, activeCountry };
 
-    if (previous.activeCountry && !activeCountry) {
-      animateTo(0, 0, 1, false);
-    } else if (previous.activeCountry === activeCountry && previous.highlightedCountry && !highlightedCountry) {
+    if (previous.activeCountry === activeCountry && previous.highlightedCountry && !highlightedCountry) {
       // Only a cleared search resets the camera. Entering a drill-down already
       // sets its final view; another animation here used to move it afterward.
       const config = activeCountry ? drilldownRegistry[activeCountry] : null;
@@ -338,6 +336,18 @@ const StandardMapBase: React.FC<StandardMapProps> = ({
       drilldownDefaultZoom: 1,
     };
   }, [currentConfig, activeCountry, activeViewBBox]);
+
+  const previousViewRef = useRef<{ countryId: string | null; center: [number, number]; zoom: number; scale: number } | null>(null);
+  useLayoutEffect(() => {
+    const previous = previousViewRef.current;
+    previousViewRef.current = { countryId: activeCountry, center: subRegionCenter, zoom: subRegionZoom, scale: projectionScale };
+    if (previous?.countryId && !activeCountry) {
+      // Match the outgoing Mercator view before swapping to the world scale,
+      // including any pan or zoom the user made while exploring the country.
+      resetWorldView(previous.center, previous.zoom * previous.scale / 147);
+      animateTo(0, 0, 1, false, undefined, { durationMs: 820, easing: 'ease-in-out' });
+    }
+  }, [activeCountry, subRegionCenter, subRegionZoom, projectionScale, resetWorldView, animateTo]);
 
   // Approach the same geographic center used by the drill-down projection.
   useEffect(() => {

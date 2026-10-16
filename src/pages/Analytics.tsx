@@ -2,9 +2,35 @@ import React, { useMemo, useState, useEffect, useRef } from 'react';
 import { useStore } from '../store/useStore';
 import { COUNTRIES } from '../data/countries';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend } from 'recharts';
-import { BarChart3, Globe, Award, Trophy, ShieldCheck, Compass, Heart, CheckCircle2, Lock, Milestone } from 'lucide-react';
+import { BarChart3, Globe, Award, Trophy, Compass, Heart, CheckCircle2, Lock, ChevronDown, Milestone } from 'lucide-react';
 import { fetchSubRegions, hasDrilldownSupport } from '../utils/topojsonCache';
+import { getAchievements, getTravelerLevel } from '../utils/achievements';
+import type { Achievement } from '../utils/achievements';
 import { ResidencyTimeline } from '../components/analytics/ResidencyTimeline';
+
+const ACHIEVEMENT_ICONS = { countries: Trophy, continents: Globe, regions: Milestone, wishlist: Heart, revisit: Compass };
+
+function AchievementList({ achievements }: { achievements: Achievement[] }): React.ReactElement {
+  return (
+            <ul className="achievements__list">
+              {achievements.map(achievement => {
+                const Icon = ACHIEVEMENT_ICONS[achievement.kind];
+                return (
+                  <li key={achievement.id} className={`achievements__item${achievement.unlocked ? '' : ' achievements__item--locked'}`}>
+                    <Icon className="achievements__icon" size={22} aria-hidden="true" />
+                    <div className="achievements__copy">
+                      <h4>{achievement.title}</h4>
+                      <p>{achievement.description}</p>
+                    </div>
+                    {achievement.unlocked
+                      ? <CheckCircle2 className="achievements__check" size={16} aria-label="Earned" />
+                      : <Lock className="achievements__lock" size={16} aria-label="Locked" />}
+                  </li>
+                );
+              })}
+            </ul>
+  );
+}
 
 const Analytics: React.FC = () => {
   const { places, livedTrackingEnabled } = useStore();
@@ -169,134 +195,10 @@ const Analytics: React.FC = () => {
       .sort((a, b) => b.percent - a.percent);
   }, [places, subRegionTotals]);
 
-  // Traveler Level & Milestones Calculator
-  const levelInfo = useMemo(() => {
-    if (totalExplored < 5) {
-      return {
-        level: 1,
-        name: 'Novice Explorer',
-        current: totalExplored,
-        target: 5,
-        percent: Math.min((totalExplored / 5) * 100, 100)
-      };
-    } else if (totalExplored < 15) {
-      return {
-        level: 2,
-        name: 'Globetrotter Apprentice',
-        current: totalExplored,
-        target: 15,
-        percent: Math.min(((totalExplored - 5) / 10) * 100, 100)
-      };
-    } else if (totalExplored < 30) {
-      return {
-        level: 3,
-        name: 'Wanderer',
-        current: totalExplored,
-        target: 30,
-        percent: Math.min(((totalExplored - 15) / 15) * 100, 100)
-      };
-    } else if (totalExplored < 60) {
-      return {
-        level: 4,
-        name: 'World Citizen',
-        current: totalExplored,
-        target: 60,
-        percent: Math.min(((totalExplored - 30) / 30) * 100, 100)
-      };
-    } else if (totalExplored < 100) {
-      return {
-        level: 5,
-        name: 'Globe Trotter',
-        current: totalExplored,
-        target: 100,
-        percent: Math.min(((totalExplored - 60) / 40) * 100, 100)
-      };
-    } else {
-      return {
-        level: 6,
-        name: 'Master Voyager',
-        current: totalExplored,
-        target: totalExplored,
-        percent: 100
-      };
-    }
-  }, [totalExplored]);
-
-  // Dynamic Achievements Calculator
-  const achievements = useMemo(() => {
-    // Count unique sub-regions that are VISITED or REVISIT
-    let subRegionExploredCount = 0;
-    const countedKeys = new Set<string>();
-
-    Object.entries(places).forEach(([key, val]) => {
-      if (key.includes('-') && (val?.status === 'VISITED' || val?.status === 'REVISIT')) {
-        if (!countedKeys.has(key)) {
-          countedKeys.add(key);
-          subRegionExploredCount++;
-        }
-      } else if (!key.includes('-') && val?.regions) {
-        Object.entries(val.regions).forEach(([regKey, regStatus]) => {
-          if ((regStatus === 'VISITED' || regStatus === 'REVISIT') && !countedKeys.has(regKey)) {
-            countedKeys.add(regKey);
-            subRegionExploredCount++;
-          }
-        });
-      }
-    });
-
-    const visitedContinents = Object.values(continentCounts).filter(c => (c.visited + c.revisit) >= 1).length;
-
-    return [
-      {
-        id: 'first_step',
-        title: 'First Steps',
-        desc: 'Visit your first country.',
-        unlocked: totalExplored >= 1,
-        progress: `${totalExplored > 0 ? 1 : 0} / 1`,
-        icon: Compass
-      },
-      {
-        id: 'continent_strider',
-        title: 'Continent Strider',
-        desc: 'Explore at least one country in 3 continents.',
-        unlocked: visitedContinents >= 3,
-        progress: `${visitedContinents} / 3`,
-        icon: Globe
-      },
-      {
-        id: 'wishful_thinker',
-        title: 'Wishful Thinker',
-        desc: 'Add 10 places to your wishlist.',
-        unlocked: stats.wishlist >= 10,
-        progress: `${stats.wishlist} / 10`,
-        icon: Heart
-      },
-      {
-        id: 'regional_expert',
-        title: 'Regional Expert',
-        desc: 'Track at least 5 sub-regions (states/counties).',
-        unlocked: subRegionExploredCount >= 5,
-        progress: `${subRegionExploredCount} / 5`,
-        icon: Milestone
-      },
-      {
-        id: 'global_citizen',
-        title: 'Global Citizen',
-        desc: 'Visit 15 countries.',
-        unlocked: totalExplored >= 15,
-        progress: `${totalExplored} / 15`,
-        icon: ShieldCheck
-      },
-      {
-        id: 'world_explorer',
-        title: 'World Explorer',
-        desc: 'Reach 50 countries explored.',
-        unlocked: totalExplored >= 50,
-        progress: `${totalExplored} / 50`,
-        icon: Trophy
-      }
-    ];
-  }, [places, totalExplored, stats.wishlist, continentCounts]);
+  const levelInfo = useMemo(() => getTravelerLevel(totalExplored), [totalExplored]);
+  const achievements = useMemo(() => getAchievements(places), [places]);
+  const earnedAchievements = achievements.filter(achievement => achievement.unlocked);
+  const hiddenAchievements = achievements.filter(achievement => !achievement.unlocked);
 
   // Leaderboard data sorted by coverage percentage
   const leaderboardData = useMemo(() => {
@@ -338,9 +240,6 @@ const Analytics: React.FC = () => {
         <div className="flex items-center gap-2">
           <h1>Your coverage</h1>
         </div>
-        <span className="survey-page__context flex items-center gap-1">
-          <Globe size={15} /> World view
-        </span>
       </div>
 
       {/* Scrollable Container */}
@@ -373,17 +272,17 @@ const Analytics: React.FC = () => {
               <div className="flex justify-between text-[10px] font-bold text-base-content/60 mb-1.5">
                 <span>Milestone Progress</span>
                 <span>
-                  {levelInfo.level === 6
+                  {levelInfo.target === null
                     ? `${totalExplored} countries explored`
                     : `${totalExplored} / ${levelInfo.target} countries to Level ${levelInfo.level + 1}`}
                 </span>
               </div>
-              <div className="w-full bg-base-300/45 border border-base-300/20 rounded-full h-3.5 overflow-hidden p-0.5">
-                <div
-                  className="bg-gradient-to-r from-primary to-accent-visited h-full rounded-full transition-all duration-1000 shadow-[0_0_8px_rgba(122,162,247,0.3)]"
-                  style={{ width: `${levelInfo.percent}%` }}
-                />
-              </div>
+              <progress
+                className="traveler-level__progress"
+                aria-label="Progress to next traveler level"
+                max={100}
+                value={levelInfo.percent}
+              />
             </div>
           </div>
 
@@ -531,54 +430,28 @@ const Analytics: React.FC = () => {
           </div>
         )}
 
-        {/* Row 3: Achievements & Dynamic Milestones */}
-        <div className="flex flex-col gap-3 shrink-0">
-          <h3 className="flex items-center gap-1.5 font-bold text-xs text-base-content uppercase tracking-wider mt-1 select-none">
-            <Trophy size={16} className="text-primary shrink-0" />
-            Milestones & Achievements
-          </h3>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            {achievements.map((ach) => {
-              const IconComp = ach.icon;
-              return (
-                <div
-                  key={ach.id}
-                  className={`glass-panel border p-3 rounded-xl flex items-center gap-3 relative transition-all duration-300 select-none
-                    ${ach.unlocked
-                      ? 'bg-accent-visited/5 border-accent-visited/30 shadow-[0_2px_12px_-4px_rgba(158,206,106,0.15)]'
-                      : 'bg-base-200/5 border-base-300/30 border-dashed opacity-55'}`}
-                >
-                  <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0
-                    ${ach.unlocked
-                      ? 'bg-accent-visited/10 text-accent-visited'
-                      : 'bg-base-300/30 text-base-content/30'}`}
-                  >
-                    <IconComp size={18} />
-                  </div>
-                  <div className="flex flex-col min-w-0 flex-1">
-                    <span className={`text-[12px] font-extrabold truncate leading-tight ${ach.unlocked ? 'text-base-content' : 'text-base-content/50'}`}>
-                      {ach.title}
-                    </span>
-                    <span className="text-[9px] text-base-content/40 font-medium truncate mt-0.5">
-                      {ach.desc}
-                    </span>
-                  </div>
-                  <div className="text-right shrink-0 flex flex-col justify-center items-end">
-                    {ach.unlocked ? (
-                      <CheckCircle2 size={13} className="text-accent-visited" />
-                    ) : (
-                      <div className="flex items-center gap-1">
-                        <Lock size={9} className="text-base-content/30" />
-                        <span className="text-[8px] font-mono text-base-content/30 font-bold">{ach.progress}</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+        <section className="achievements" aria-labelledby="achievements-heading">
+          <div className="achievements__heading">
+            <h3 id="achievements-heading"><Trophy size={16} aria-hidden="true" /> Milestones &amp; Achievements</h3>
+            <span>{earnedAchievements.length} earned</span>
           </div>
-        </div>
+          <p className="achievements__intro">Achievements reveal themselves as you explore. Open hidden achievements to discover what you can earn next.</p>
+          {earnedAchievements.length === 0 ? (
+            <p className="achievements__empty">Your collection starts with your first visited country. Mark somewhere you’ve been to begin.</p>
+          ) : (
+            <AchievementList achievements={earnedAchievements} />
+          )}
+          {hiddenAchievements.length > 0 && (
+            <details className="achievements__hidden">
+              <summary>
+                <Lock size={16} aria-hidden="true" />
+                <span>Hidden achievements ({hiddenAchievements.length})</span>
+                <ChevronDown className="achievements__chevron" size={16} aria-hidden="true" />
+              </summary>
+              <AchievementList achievements={hiddenAchievements} />
+            </details>
+          )}
+        </section>
 
       </div>
     </div>

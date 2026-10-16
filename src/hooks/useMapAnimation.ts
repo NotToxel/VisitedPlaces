@@ -34,7 +34,7 @@ export function useMapAnimation(initialCenter: [number, number] = [0, 0], initia
     }
   }, [mapCenter, mapZoom, subRegionCenter, subRegionZoom, isDrilldown]);
 
-  const animateTo = useCallback((targetCx: number, targetCy: number, targetZoom: number, forceDrilldown?: boolean, onConverged?: () => void) => {
+  const animateTo = useCallback((targetCx: number, targetCy: number, targetZoom: number, forceDrilldown?: boolean, onConverged?: () => void, options?: { durationMs?: number; easing?: 'ease-out' | 'ease-in-out' }) => {
     const last = lastTargetRef.current;
     // If already animating to the exact same target, skip — prevents effect-loop re-triggers
     if (last && last.cx === targetCx && last.cy === targetCy && last.zoom === targetZoom && isAnimatingRef.current) {
@@ -67,14 +67,16 @@ export function useMapAnimation(initialCenter: [number, number] = [0, 0], initia
     const startY = toMercatorY(start.cy);
     const targetY = toMercatorY(targetCy);
     const reduceMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const duration = reduceMotion ? 0 : 520;
+    const duration = reduceMotion ? 0 : options?.durationMs ?? 520;
     let startTime: number | null = null;
 
     const step = (time: number) => {
       if (startTime === null) startTime = time;
       const l = liveRef.current;
       const progress = duration === 0 ? 1 : Math.min((time - startTime) / duration, 1);
-      const eased = 1 - Math.pow(1 - progress, 3);
+      const eased = options?.easing === 'ease-in-out'
+        ? progress * progress * progress * (progress * (progress * 6 - 15) + 10)
+        : 1 - Math.pow(1 - progress, 3);
       l.zoom = start.zoom + (targetZoom - start.zoom) * eased;
 
       // Keep the destination's screen position moving monotonically toward the
@@ -121,6 +123,18 @@ export function useMapAnimation(initialCenter: [number, number] = [0, 0], initia
     setSubRegionZoom(zoom);
   }, []);
 
+  const resetWorldView = useCallback((center: [number, number], zoom: number) => {
+    if (animFrameRef.current) {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+    isAnimatingRef.current = false;
+    lastTargetRef.current = null;
+    liveRef.current = { cx: center[0], cy: center[1], zoom };
+    setMapCenter(center);
+    setMapZoom(zoom);
+  }, []);
+
   return {
     mapCenter,
     setMapCenter,
@@ -131,6 +145,7 @@ export function useMapAnimation(initialCenter: [number, number] = [0, 0], initia
     subRegionZoom,
     setSubRegionZoom,
     resetSubRegionView,
+    resetWorldView,
     animateTo
   };
 }

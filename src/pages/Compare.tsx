@@ -1,34 +1,21 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { useStore } from '../store/useStore';
-import { COUNTRIES, NUMERIC_TO_A3 } from '../data/countries';
+import { COUNTRIES } from '../data/countries';
 import { deserializePlaces, serializePlaces } from '../utils/serialization';
-import { CompareMap } from '../components/map/CompareMap';
+import { ComparisonExperience } from '../components/compare/ComparisonExperience';
 import { CompareSubRegionsDrawer } from '../components/compare/CompareSubRegionsDrawer';
-import { computeMergedData, computeCompatibilityScore, computeTopWantedUnvisited, computeWantedButVisited } from '../utils/compareAnalysis';
-import type { MapCompareResult } from '../utils/compareAnalysis';
 import { loadCompareGroups, loadActiveGroupId, saveCompareGroups, saveActiveGroupId } from '../utils/compareStorage';
 import type { CompareGroup } from '../utils/compareStorage';
 import { MICROSTATES } from '../data/mapData';
 import { getAllTerritories } from '../data/territoriesRegistry';
-import { hasDrilldownSupport } from '../utils/topojsonCache';
 import {
   Plus,
   Trash2,
   Copy,
   Check,
   Users,
-  Heart,
-  Globe,
-  Eye,
-  ShieldAlert,
-  Sparkles,
-  GraduationCap,
   X,
-  Palette,
-  ChevronDown,
-  ChevronRight,
   Share2,
-  RefreshCw,
   Pencil,
   AlertCircle
 } from 'lucide-react';
@@ -38,7 +25,6 @@ const Compare: React.FC = () => {
   const { places: myPlaces } = useStore();
   const [copied, setCopied] = useState(false);
   const [friendInput, setFriendInput] = useState('');
-  const [legendOpen, setLegendOpen] = useState(false);
 
   // Inline group management states (no browser dialogs)
   const [isCreatingGroup, setIsCreatingGroup] = useState(false);
@@ -226,7 +212,7 @@ const Compare: React.FC = () => {
     setDeletingGroupId(null);
   }, [deletingGroupId, groups, activeGroupId]);
 
-  const mergedData = useMemo(() => computeMergedData(myPlaces, friends), [myPlaces, friends]);
+  const travelers = useMemo(() => [{ name: 'You', places: myPlaces }, ...friends], [myPlaces, friends]);
 
   // Redefined countryData lookup map to also support territories and microstates
   const countryData = useMemo(() => {
@@ -256,90 +242,7 @@ const Compare: React.FC = () => {
     return map;
   }, []);
 
-  // Aggregate Analytics
-  const commonVisited = Object.entries(mergedData).filter(([, r]) => r.type === 'EVERYONE_VISITED');
-  const commonRevisit = Object.entries(mergedData).filter(([, r]) => r.type === 'EVERYONE_REVISIT');
-  const commonWishlist = Object.entries(mergedData).filter(([, r]) => r.type === 'EVERYONE_WISHLIST');
-  const commonAvoid = Object.entries(mergedData).filter(([, r]) => r.type === 'EVERYONE_AVOID');
-  const onlyMeVisited = Object.entries(mergedData).filter(([, r]) => r.type === 'ONLY_ME_VISITED');
-  const theyVisited = Object.entries(mergedData).filter(([, r]) => r.type === 'THEY_VISITED');
-
-  // Travel compatibility score
-  const compatibilityScore = useMemo(() => computeCompatibilityScore(myPlaces, friends), [myPlaces, friends]);
-
-  // Complex Analytics
-  const topWantedUnvisited = useMemo(() => computeTopWantedUnvisited(mergedData, myPlaces, friends), [mergedData, myPlaces, friends]);
-
-  const wantedButVisited = useMemo(() => computeWantedButVisited(mergedData, myPlaces, friends), [mergedData, myPlaces, friends]);
-
   const hasImportedFriend = friends.length > 0;
-
-  // ── Country pill renderer ──────────────────────────────────────────
-  const renderCountryPill = (code: string) => {
-    const data = countryData[code];
-    const canDrilldown = hasDrilldownSupport(code);
-    
-    return (
-      <button
-        type="button"
-        key={code} 
-        className={`compare-country-pill ${canDrilldown ? 'compare-country-pill--clickable' : ''}`}
-        onClick={canDrilldown ? () => setSelectedCompareCountryId(code) : undefined}
-        disabled={!canDrilldown}
-        title={canDrilldown ? "Compare sub-regions" : undefined}
-      >
-        {data?.flag && (
-          <img
-            src={data.flag}
-            alt=""
-            className="flag-image--shape compare-country-pill__flag"
-            onError={(e) => {
-              e.currentTarget.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='11'><rect width='16' height='11' fill='%23333333' opacity='0.15'/></svg>";
-            }}
-          />
-        )}
-        <span className="compare-country-pill__name">{data?.name || code}</span>
-        {canDrilldown && (
-          <ChevronRight size={10} className="compare-country-pill__arrow" />
-        )}
-      </button>
-    );
-  };
-
-  // ── Country pills section renderer ────────────────────────────────
-  const renderPillsSection = (
-    title: string,
-    tone: string,
-    items: [string, MapCompareResult][],
-    emptyText: string
-  ) => (
-    <div className={`compare-pills-section compare-pills-section--${tone}`}>
-      <div className="compare-pills-section__header">
-        <div className="compare-pills-section__dot" />
-        <span className="compare-pills-section__title">{title}</span>
-        <span className="compare-pills-section__count">{items.length}</span>
-      </div>
-      <div className="compare-country-pills">
-        {items.length > 0
-          ? items.map(([code]) => renderCountryPill(code))
-          : <span className="compare-country-pill__empty">{emptyText}</span>
-        }
-      </div>
-    </div>
-  );
-
-  // ── Legend items ──────────────────────────────────────────────────
-  const legendItems = [
-    { color: 'var(--color-both)', label: 'Both Visited' },
-    { color: 'var(--accent-visited)', label: 'Most Visited' },
-    { color: 'var(--color-me-only)', label: 'Me Only' },
-    { color: 'var(--color-they-only)', label: 'Others Only' },
-    { color: 'var(--color-revisit-both)', label: 'Both Revisit' },
-    { color: 'var(--color-revisit-mixed)', label: 'Some Revisit' },
-    { color: 'var(--color-wishlist-both)', label: 'Both Wishlist' },
-    { color: 'var(--accent-wishlist)', label: 'Some Wishlist' },
-    { color: 'var(--color-avoid)', label: 'Everyone Avoids' },
-  ];
 
   // ── Groups Grid (Landing Page Cards View) ─────────────────────────
   const renderGroupsSection = () => {
@@ -770,213 +673,7 @@ const Compare: React.FC = () => {
           </div>
         </div>
 
-        {/* ── Zone 2: Map Card ────────────────────────────────────────── */}
-        <div className="compare-map-card">
-          <CompareMap mergedData={mergedData} numericToA3={NUMERIC_TO_A3} />
-
-          {/* Floating Legend */}
-          <div className="compare-legend">
-            <button
-              className="compare-legend__toggle"
-              onClick={() => setLegendOpen(!legendOpen)}
-            >
-              <Palette size={12} />
-              Legend
-              <ChevronDown size={10} style={{
-                transform: legendOpen ? 'rotate(180deg)' : 'rotate(0)',
-                transition: 'transform 0.2s ease'
-              }} />
-            </button>
-            {legendOpen && (
-              <div className="compare-legend__panel">
-                {legendItems.map(item => (
-                  <div key={item.label} className="compare-legend__item">
-                    <div className="compare-legend__dot" style={{ background: item.color }} />
-                    {item.label}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* ── Zone 3: Analytics Dashboard Content ─────────────────────── */}
-        {/* Stat Cards */}
-        <span className="compare-dashboard__section-title">Overview</span>
-        <div className="compare-stats-grid">
-          <div className="compare-stat-card compare-stat-card--visited">
-            <div className="compare-stat-card__icon"><Globe size={32} /></div>
-            <div className="compare-stat-card__value" style={{ color: 'var(--color-both)' }}>
-              {commonVisited.length}
-            </div>
-            <div className="compare-stat-card__label">Both Visited</div>
-          </div>
-
-          <div className="compare-stat-card compare-stat-card--wishlist">
-            <div className="compare-stat-card__icon"><Heart size={32} /></div>
-            <div className="compare-stat-card__value" style={{ color: 'var(--color-wishlist-both)' }}>
-              {commonWishlist.length}
-            </div>
-            <div className="compare-stat-card__label">Mutual Wishlist</div>
-          </div>
-
-          <div className="compare-stat-card compare-stat-card--me-only">
-            <div className="compare-stat-card__icon"><Eye size={32} /></div>
-            <div className="compare-stat-card__value" style={{ color: 'var(--color-me-only)' }}>
-              {onlyMeVisited.length}
-            </div>
-            <div className="compare-stat-card__label">Only I Visited</div>
-          </div>
-
-          <div className="compare-stat-card compare-stat-card--compat">
-            <div className="compare-stat-card__icon"><Sparkles size={32} /></div>
-            <div className="compare-stat-card__value" style={{ color: 'var(--accent-primary)' }}>
-              {compatibilityScore}%
-            </div>
-            <div className="compare-stat-card__label">Travel Compatibility</div>
-          </div>
-
-          <div className="compare-stat-card compare-stat-card--revisit">
-            <div className="compare-stat-card__icon"><RefreshCw size={32} /></div>
-            <div className="compare-stat-card__value" style={{ color: 'var(--color-revisit-both)' }}>
-              {commonRevisit.length}
-            </div>
-            <div className="compare-stat-card__label">Mutual Revisit</div>
-          </div>
-
-          <div className="compare-stat-card compare-stat-card--avoid">
-            <div className="compare-stat-card__icon"><ShieldAlert size={32} /></div>
-            <div className="compare-stat-card__value" style={{ color: 'var(--color-avoid)' }}>
-              {commonAvoid.length}
-            </div>
-            <div className="compare-stat-card__label">Mutual Avoid</div>
-          </div>
-        </div>
-
-        {/* Country Lists as Pill Chips */}
-        <span className="compare-dashboard__section-title">Country Breakdown</span>
-
-        {renderPillsSection(
-          "We've All Visited",
-          'both',
-          commonVisited,
-          'No mutually visited countries yet.'
-        )}
-
-        {renderPillsSection(
-          'Mutual Wishlist',
-          'wishlist',
-          commonWishlist,
-          'No shared wishlists yet.'
-        )}
-
-        {renderPillsSection(
-          'Only I Visited',
-          'me-only',
-          onlyMeVisited,
-          'None — your friends have been everywhere you have!'
-        )}
-
-        {renderPillsSection(
-          'They Visited (Not Me)',
-          'they-only',
-          theyVisited,
-          'You\'ve been everywhere they have!'
-        )}
-
-        {commonRevisit.length > 0 && renderPillsSection(
-          'Mutual Revisit',
-          'revisit',
-          commonRevisit,
-          ''
-        )}
-
-        {commonAvoid.length > 0 && renderPillsSection(
-          'Everyone Avoids',
-          'avoid',
-          commonAvoid,
-          ''
-        )}
-
-        {/* Insight Cards */}
-        {(topWantedUnvisited.length > 0 || wantedButVisited.length > 0) && (
-          <>
-            <span className="compare-dashboard__section-title">Insights</span>
-            <div className="compare-insights-grid">
-              {/* Most Wanted */}
-              {topWantedUnvisited.length > 0 && (
-                <div className="compare-insight-card">
-                  <div className="compare-insight-card__header">
-                    <Heart size={14} className="compare-insight-card__icon" style={{ color: 'var(--accent-wishlist)' }} />
-                    Most Wanted Destinations
-                  </div>
-                  <ul className="compare-insight-card__list">
-                    {topWantedUnvisited.map(({ code, wishlist }) => (
-                      <li key={code} className="compare-insight-card__item">
-                        {countryData[code]?.flag && (
-                          <img
-                            src={countryData[code]?.flag}
-                            alt=""
-                            className="flag-image--shape compare-insight-card__item-flag"
-                            onError={(e) => {
-                              e.currentTarget.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='13'><rect width='18' height='13' fill='%23333333' opacity='0.15'/></svg>";
-                            }}
-                          />
-                        )}
-                        <span className="compare-insight-card__item-name">
-                          {countryData[code]?.name || code}
-                        </span>
-                        <span
-                          className="compare-insight-card__item-badge"
-                          style={{ background: 'rgba(187, 154, 247, 0.15)', color: 'var(--accent-wishlist)' }}
-                        >
-                          {wishlist} ❤️
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-
-              {/* Travel Mentorships */}
-              {wantedButVisited.length > 0 && (
-                <div className="compare-insight-card">
-                  <div className="compare-insight-card__header">
-                    <GraduationCap size={14} className="compare-insight-card__icon" style={{ color: 'var(--color-me-only)' }} />
-                    Travel Mentorships
-                  </div>
-                  <ul className="compare-insight-card__list">
-                    {wantedButVisited.map(({ code, whoVisited, whoWants }) => (
-                      <li key={code}>
-                        <div className="compare-insight-card__item">
-                          {countryData[code]?.flag && (
-                            <img
-                              src={countryData[code]?.flag}
-                              alt=""
-                              className="flag-image--shape compare-insight-card__item-flag"
-                              onError={(e) => {
-                                e.currentTarget.src = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='18' height='13'><rect width='18' height='13' fill='%23333333' opacity='0.15'/></svg>";
-                              }}
-                            />
-                          )}
-                          <span className="compare-insight-card__item-name">
-                            {countryData[code]?.name || code}
-                          </span>
-                        </div>
-                        <div className="compare-insight-card__item-detail">
-                          <span style={{ color: 'var(--accent-visited)' }}>{whoVisited.join(', ')}</span>
-                          {' visited · '}
-                          <span style={{ color: 'var(--accent-wishlist)' }}>{whoWants.join(', ')}</span>
-                          {' wants to go'}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          </>
-        )}
+        <ComparisonExperience key={activeGroup?.id} travelers={travelers} countryData={countryData} onCompareRegions={setSelectedCompareCountryId} />
         {/* Slide-over Compare Drawer for Sub-regions */}
         {selectedCompareCountryId && (
           <CompareSubRegionsDrawer

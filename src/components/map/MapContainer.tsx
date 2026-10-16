@@ -478,10 +478,12 @@ export const MapContainer: React.FC = () => {
         drilldownHeader={sidebarCountry && (
           <div className="map-drilldown-header">
             <button
+              type="button"
               onClick={handleBackToWorld}
               className="map-drilldown-header__back"
+              aria-disabled={sidebarExiting}
             >
-              <ArrowLeft size={14} />
+              <ArrowLeft size={14} aria-hidden="true" />
               <span>Back to World</span>
             </button>
             <div className="map-drilldown-header__info">

@@ -6,6 +6,11 @@ import { getFillColor, showMapTooltip, hideMapTooltip, formatStatusLabel } from 
 
 interface HexagonMapProps {
   highlightedCountry?: string | null;
+  selectedCountry?: string;
+  getCountryFill?: (countryId: string) => string;
+  getCountryTooltip?: (countryId: string) => string;
+  onCountryKeySelect?: (countryId: string) => void;
+  showResetControl?: boolean;
   showLabels?: boolean;
   showVisited: boolean;
   showWishlist: boolean;
@@ -53,6 +58,11 @@ function hexCenter(dot: { x: number; y: number }) {
 
 const HexagonMapBase: React.FC<HexagonMapProps> = ({
   highlightedCountry,
+  selectedCountry,
+  getCountryFill,
+  getCountryTooltip,
+  onCountryKeySelect,
+  showResetControl = true,
   showLabels,
   showVisited,
   showWishlist,
@@ -348,14 +358,15 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
 
   return (
     <div className="hexagon-map-wrapper" style={{ width: '100%', height: '100%', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-      <button 
+      {showResetControl && <button
         onClick={handleResetZoom}
         className="map-reset-zoom"
+        aria-label="Reset hex map"
         title="Reset Map Zoom"
       >
         <RefreshCw size={12} />
         <span>Reset Zoom</span>
-      </button>
+      </button>}
 
       <svg
         ref={svgRef}
@@ -389,16 +400,23 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
             .map(([countryId, dot]) => {
               const status = places[countryId]?.status || 'NONE';
               const isHovered = hoveredId === countryId;
-              const isHighlighted = baseHighlighted === countryId;
+              const isHighlighted = baseHighlighted === countryId || selectedCountry === countryId;
               const isSelected = status !== 'NONE';
+              const tooltipLabel = getCountryTooltip?.(countryId) ?? `${dot.name}${isSelected ? ` - ${formatStatusLabel(status)}` : ''}`;
               const { cx, cy } = hexCenter(dot);
 
               return (
                 <g key={countryId}>
                   <path
                     d={HEX_PATH}
+                    role={onCountryKeySelect ? 'button' : undefined}
+                    tabIndex={onCountryKeySelect ? 0 : undefined}
+                    aria-label={onCountryKeySelect ? `Compare ${dot.name}` : undefined}
+                    aria-description={onCountryKeySelect ? tooltipLabel : undefined}
+                    aria-pressed={onCountryKeySelect ? selectedCountry === countryId : undefined}
+                    onKeyDown={event => { if (onCountryKeySelect && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); hideMapTooltip(); onCountryKeySelect(countryId); } }}
                     transform={`translate(${cx}, ${cy}) ${isHighlighted ? 'scale(1.15)' : isHovered ? 'scale(1.05)' : 'scale(1)'}`}
-                    fill={getFillColor(status, isHovered || isHighlighted, false, showVisited, showWishlist, showAvoid, showRevisit)}
+                    fill={getCountryFill?.(countryId) ?? getFillColor(status, isHovered || isHighlighted, false, showVisited, showWishlist, showAvoid, showRevisit)}
                     stroke={isHighlighted ? "var(--accent-highlight)" : "var(--map-stroke)"}
                     strokeWidth={isHighlighted ? 1.6 : 0.8}
                     style={{ cursor: 'pointer', outline: 'none', transition: 'fill 0.2s ease, stroke 0.2s ease, stroke-width 0.2s ease, transform 0.2s ease' }}
@@ -406,10 +424,10 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
                     if (window.matchMedia('(hover: hover)').matches) {
                       setHoveredId(countryId);
                     }
-                    showMapTooltip(`${dot.name}${isSelected ? ` - ${formatStatusLabel(status)}` : ''}`, e);
+                    showMapTooltip(tooltipLabel, e);
                   }}
                   onMouseMove={(e) => {
-                    showMapTooltip(`${dot.name}${isSelected ? ` - ${formatStatusLabel(status)}` : ''}`, e);
+                    showMapTooltip(tooltipLabel, e);
                   }}
                   onMouseLeave={() => {
                     setHoveredId(null);

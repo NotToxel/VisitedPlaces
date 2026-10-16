@@ -1,7 +1,7 @@
 # AGENTS.MD — VisitedPlaces Project Guide
 
-> **Version**: 2.5.1
-> **Last Updated**: 2026-10-04
+> **Version**: 2.6.0
+> **Last Updated**: 2026-10-17
 > **Status**: Active Development
 
 ---
@@ -260,7 +260,7 @@ We use [Semantic Versioning](https://semver.org/):
 
 ### Current Version
 
-`2.5.1` — Patch release refining the Places detail panel and sub-region controls.
+`2.6.0` — Shared travel comparison with country search, World and Hex views, restored statistics and country flags, expanded achievements, and smoother map navigation.
 
 ### Display
 
