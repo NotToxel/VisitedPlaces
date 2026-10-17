@@ -1,6 +1,6 @@
 # AGENTS.MD — VisitedPlaces Project Guide
 
-> **Version**: 2.6.0
+> **Version**: 2.6.1
 > **Last Updated**: 2026-10-17
 > **Status**: Active Development
 
@@ -260,7 +260,7 @@ We use [Semantic Versioning](https://semver.org/):
 
 ### Current Version
 
-`2.6.0` — Shared travel comparison with country search, World and Hex views, restored statistics and country flags, expanded achievements, and smoother map navigation.
+`2.6.1` — Shared flag loading and curated topology caching avoid duplicate downloads.
 
 ### Display
 

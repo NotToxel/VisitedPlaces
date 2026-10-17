@@ -82,9 +82,10 @@ interface GeoJsonFeatureCollection {
 
 async function fetchCuratedSubRegions(countryA3: string, url: string): Promise<TopoRegion[]> {
   try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`Failed to fetch topology for ${countryA3}`);
-    const rawData = await res.json() as unknown;
+    // The map and region list need the same file. Share the pending request
+    // and persistent cache rather than fetching a second copy for the list.
+    const rawData = await fetchRawTopology(url);
+    if (!rawData) throw new Error(`Failed to fetch topology for ${countryA3}`);
 
     let regions: TopoRegion[] = [];
     const config = drilldownRegistry[countryA3];

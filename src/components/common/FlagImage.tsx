@@ -26,20 +26,13 @@ export const FlagImage: React.FC<FlagImageProps> = ({
   const [loadedImageKey, setLoadedImageKey] = useState<string | null>(null);
   const [prevPlaceId, setPrevPlaceId] = useState(placeId);
   const [src, setSrc] = useState<string | null>(() => {
-    if (resolvedBlobUrlCache.has(placeId)) {
-      return resolvedBlobUrlCache.get(placeId)!;
-    }
-    return getPlaceFlagUrl(placeId);
+    return resolvedBlobUrlCache.get(placeId) ?? null;
   });
 
   // Synchronize state during render when placeId changes
   if (placeId !== prevPlaceId) {
     setPrevPlaceId(placeId);
-    if (resolvedBlobUrlCache.has(placeId)) {
-      setSrc(resolvedBlobUrlCache.get(placeId)!);
-    } else {
-      setSrc(getPlaceFlagUrl(placeId));
-    }
+    setSrc(resolvedBlobUrlCache.get(placeId) ?? null);
   }
 
   useEffect(() => {
@@ -62,15 +55,12 @@ export const FlagImage: React.FC<FlagImageProps> = ({
     if (!isNearViewport && 'IntersectionObserver' in window) return;
     let active = true;
 
-    // If already in blob cache, no need to perform async fetch
-    if (resolvedBlobUrlCache.has(placeId)) {
-      return;
-    }
-
     async function loadFlag() {
       const primaryUrl = getPlaceFlagUrl(placeId);
       if (!primaryUrl) return;
 
+      // Resolve through one cache-aware path. Giving the image the remote URL
+      // first would load it twice and hide it again when the blob URL arrives.
       try {
         const blobUrl = await fetchFlagAsBlobUrl(placeId, primaryUrl);
         if (active) {
@@ -115,22 +105,22 @@ export const FlagImage: React.FC<FlagImageProps> = ({
 
   const imageKey = `${placeId}:${src}`;
 
-  if (!src) {
+  if (!getPlaceFlagUrl(placeId)) {
     return null;
   }
 
   return (
     <img
-      key={imageKey}
+      key={placeId}
       ref={imageRef}
-      src={src}
+      src={src ?? undefined}
       alt={alt}
       className={`flag-image--shape ${className} ${loadedImageKey === imageKey ? '' : 'flag-image--pending'}`}
       title={title}
       onClick={onClick}
       onLoad={() => setLoadedImageKey(imageKey)}
       onError={handleError}
-      loading="lazy"
+      loading={isNearViewport ? 'eager' : 'lazy'}
     />
   );
 };
