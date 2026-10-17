@@ -47,10 +47,16 @@ const CompareMapGeographiesBase: React.FC<CompareMapGeographiesProps> = ({
   selectedCountry,
   numericToA3
 }) => {
+  const [hoveredCountry, setHoveredCountry] = useState<string | null>(null);
+  const countryCode = (geo: { id?: string | number; properties?: { ISO_A3?: string } }): string => {
+    const rawId = String(geo.properties?.ISO_A3 || geo.id);
+    return numericToA3[rawId] || rawId;
+  };
+  const layer = (code: string): number => code === selectedCountry ? 2 : code === hoveredCountry ? 1 : 0;
   return (
     <Geographies geography={worldData}>
       {({ geographies }) =>
-        geographies.map((geo) => {
+        [...geographies].sort((a, b) => layer(countryCode(a)) - layer(countryCode(b))).map((geo) => {
           const rawId = geo.properties?.ISO_A3 || geo.id;
           const countryId = numericToA3[rawId] || rawId;
           const count = counts[countryId] ?? 0;
@@ -69,6 +75,7 @@ const CompareMapGeographiesBase: React.FC<CompareMapGeographiesProps> = ({
               onClick={(event) => { if (!event.defaultPrevented) { hideMapTooltip(); onSelectCountry(countryId); } }}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); hideMapTooltip(); onSelectCountry(countryId); } }}
               onMouseEnter={(e) => {
+                setHoveredCountry(countryId);
                 const label = `${countryName} — Visited: ${count} of ${total} ${total === 1 ? 'person' : 'people'}`;
                 showMapTooltip(label, e);
               }}
@@ -76,7 +83,7 @@ const CompareMapGeographiesBase: React.FC<CompareMapGeographiesProps> = ({
                 const label = `${countryName} — Visited: ${count} of ${total} ${total === 1 ? 'person' : 'people'}`;
                 showMapTooltip(label, e);
               }}
-              onMouseLeave={hideMapTooltip}
+              onMouseLeave={() => { setHoveredCountry(null); hideMapTooltip(); }}
               fill={getCompareScaleColor(count, total)}
               stroke={selectedCountry === countryId ? 'var(--accent-primary)' : 'var(--map-stroke)'}
               strokeWidth={selectedCountry === countryId ? 1.5 : 0.5}
@@ -153,7 +160,7 @@ const CompareMapBase: React.FC<CompareMapProps> = ({ places, countries, numericT
 
 
   return (
-    <div className="compare-scale-map">
+    <div className={`compare-scale-map${mapStyle === 'HEX' ? ' compare-scale-map--hex' : ''}`}>
       <div className="compare-scale-map__header">
         <form className="compare-map-search" role="search" aria-label="Search comparison countries"
           onSubmit={event => { event.preventDefault(); if (results[0]) selectSearchResult(results[0]); }}
@@ -180,7 +187,7 @@ const CompareMapBase: React.FC<CompareMapProps> = ({ places, countries, numericT
       </div>
       <div className="compare-scale-map__viewport">
         {mapStyle === 'HEX' ? <HexagonMap key={mapFocus.request} highlightedCountry={mapFocus.country} selectedCountry={selectedCountry}
-          getCountryFill={getCountryFill} getCountryTooltip={getCountryTooltip} showLabels showResetControl={false}
+          getCountryFill={getCountryFill} getCountryTooltip={getCountryTooltip} showLabels showResetControl={false} fitPadding={16}
           showVisited showWishlist showAvoid showRevisit
           onCountryClick={code => { hideMapTooltip(); onSelectCountry(code); }}
           onCountryKeySelect={onSelectCountry} /> : <ComposableMap

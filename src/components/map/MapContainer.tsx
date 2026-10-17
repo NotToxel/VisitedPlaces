@@ -49,7 +49,7 @@ const CARD_GRID_COUNTRIES = new Set([
 export const MapContainer: React.FC = () => {
   const { places, setCountryStatus, setRegionStatus } = useStore();
   const [mapStyle, setMapStyle] = useState<'STANDARD' | 'HEXAGON'>('STANDARD');
-  const [showHexLabels, setShowHexLabels] = useState(false);
+  const [showHexLabels, setShowHexLabels] = useState(true);
   const [activeCountry, setActiveCountry] = useState<string | null>(null);
   const [pendingDrilldown, setPendingDrilldown] = useState<string | null>(null);
   const [expressMode, setExpressMode] = useState<boolean>(false);
@@ -218,15 +218,6 @@ export const MapContainer: React.FC = () => {
     [setRegionStatus]
   );
 
-  // Drill-down trigger — Phase 1: zoom into country on world map first
-  const handleDrillDown = useCallback(
-    (countryId: string) => {
-      setMapStyle('STANDARD');
-      setPendingDrilldown(countryId);
-    },
-    [setMapStyle]
-  );
-
   // Phase 2 callback: world map zoom-in is done, now switch to drilldown view
   const handleDrilldownReady = useCallback(
     (countryId: string) => {
@@ -239,6 +230,13 @@ export const MapContainer: React.FC = () => {
     },
     []
   );
+
+  const handleDrillDown = useCallback((countryId: string) => {
+    // Hexes have no geographic camera position to carry into a world zoom.
+    // Open the regional geography directly and retain Hex as the return view.
+    if (mapStyle === 'HEXAGON') handleDrilldownReady(countryId);
+    else setPendingDrilldown(countryId);
+  }, [mapStyle, handleDrilldownReady]);
 
   // Search handlers
   const handleCountrySelect = useCallback((countryId: string) => {
@@ -436,7 +434,7 @@ export const MapContainer: React.FC = () => {
       )}
 
       {/* Map Viewport or Card Grid */}
-      <div className="survey-map-viewport">
+      <div className={`survey-map-viewport${activeCountry && mapStyle === 'HEXAGON' ? ' survey-map-viewport--hex-regions' : ''}`}>
         {cardGridMode && activeCountry ? (
           <RegionCardGrid
             activeCountry={activeCountry}
@@ -446,7 +444,7 @@ export const MapContainer: React.FC = () => {
             searchQuery={searchQuery}
             selectedRegionId={selectedRegionData?.id}
           />
-        ) : mapStyle === 'STANDARD' ? (
+        ) : activeCountry || mapStyle === 'STANDARD' ? (
           <StandardMap
             activeCountry={activeCountry}
             setActiveCountry={setActiveCountry}
@@ -459,10 +457,12 @@ export const MapContainer: React.FC = () => {
             onCountryClick={handleCountryClick}
             pendingDrilldown={pendingDrilldown}
             onDrilldownReady={handleDrilldownReady}
+            revealRegions={mapStyle === 'HEXAGON'}
           />
         ) : (
           <HexagonMap
             highlightedCountry={highlightedCountryA3}
+            selectedCountry={contextMenu?.countryId}
             showLabels={showHexLabels}
             showVisited={showVisited}
             showWishlist={showWishlist}

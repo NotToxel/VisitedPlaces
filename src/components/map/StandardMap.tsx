@@ -32,6 +32,7 @@ interface StandardMapProps {
   onCountryClick: (countryId: string, event: React.MouseEvent, displayName?: string) => void;
   pendingDrilldown?: string | null;
   onDrilldownReady?: (countryId: string) => void;
+  revealRegions?: boolean;
 }
 
 const COMPOSABLE_MAP_STYLE = { width: "100%", height: "100%", outline: 'none' };
@@ -39,7 +40,7 @@ const COMPOSABLE_MAP_STYLE = { width: "100%", height: "100%", outline: 'none' };
 const StandardMapBase: React.FC<StandardMapProps> = ({ 
   activeCountry, setActiveCountry, highlightedCountry, 
   numericToA3, showVisited, showWishlist, showAvoid, showRevisit,
-  onCountryClick, pendingDrilldown, onDrilldownReady
+  onCountryClick, pendingDrilldown, onDrilldownReady, revealRegions = false
 }) => {
   const { places } = useStore();
   const worldTopoRef = useRef<unknown>(null);
@@ -424,7 +425,7 @@ const StandardMapBase: React.FC<StandardMapProps> = ({
   }, [activeCountry, currentConfig, activeViewBBox, entryZoom, isLoading, drilldownDefaultCenter, drilldownDefaultZoom, resetSubRegionView, animateTo]);
 
   return (
-    <div className={`standard-map-wrapper ${activeCountry ? 'standard-map-wrapper--drilldown' : ''}`} style={{ width: '100%', height: '100%', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+    <div className={`standard-map-wrapper ${activeCountry ? 'standard-map-wrapper--drilldown' : ''}${revealRegions && !isLoading ? ' standard-map-wrapper--reveal' : ''}`} style={{ width: '100%', height: '100%', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
       {activeCountry ? (
         <DrilldownControls 
           config={currentConfig}

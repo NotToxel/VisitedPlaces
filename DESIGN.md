@@ -13,6 +13,7 @@ The survey desk is a quiet, map-led workspace for recording places and seeing co
 ## Interaction and layout
 
 - Desktop map has a permanent status sidebar and a wide map canvas. Search and view controls are centered over the canvas; the smaller zoom reset sits at its lower right. World and Hex remain equal choices.
+- Hex labels start enabled. Tiles keep fixed hit areas, with hover, focus, search and selection outlines drawn above the grid. The comparison hex map uses a tighter fit and a taller viewport. Exploring regions from Hex opens the regional map directly with a brief reveal after loading, respects reduced motion, and returns to Hex on Back.
 - In a country drill-down, the back link and country name become the sidebar heading on desktop and a compact header above the map search on mobile.
 - The map's place pop-up, territory list, tooltip, and region cards use solid survey surfaces, ruled borders, and semantic status accents. On mobile, place options open as a bottom sheet over a dimmed map.
 - Territory lists start collapsed when the viewport is at most 1100 pixels wide or 700 pixels tall; users can expand them from the header, and a search match opens the list automatically.

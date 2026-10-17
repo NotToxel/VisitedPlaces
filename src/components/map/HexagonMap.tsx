@@ -12,6 +12,7 @@ interface HexagonMapProps {
   onCountryKeySelect?: (countryId: string) => void;
   showResetControl?: boolean;
   showLabels?: boolean;
+  fitPadding?: number;
   showVisited: boolean;
   showWishlist: boolean;
   showAvoid: boolean;
@@ -27,13 +28,15 @@ const Y_SPACING = RADIUS * 1.5;
 const SVG_W = 900;
 const SVG_H = 550;
 
-// Approximate centre of the whole hex world map in group coords
-// (used for initial centering)
-const GRID_CENTER_X = 335;
-const GRID_CENTER_Y = 228;
-const INITIAL_ZOOM = 1.35;
-const INITIAL_TX = SVG_W / 2 / INITIAL_ZOOM - GRID_CENTER_X;   // ≈ -2
-const INITIAL_TY = SVG_H / 2 / INITIAL_ZOOM - GRID_CENTER_Y;   // ≈ -24
+// Fit the authored cartogram, including detached islands, on reset and first load.
+const centers = Object.values(hexGridData).map(hexCenter);
+const minX = Math.min(...centers.map(dot => dot.cx)) - X_SPACING / 2;
+const maxX = Math.max(...centers.map(dot => dot.cx)) + X_SPACING / 2;
+const minY = Math.min(...centers.map(dot => dot.cy)) - RADIUS;
+const maxY = Math.max(...centers.map(dot => dot.cy)) + RADIUS;
+const INITIAL_ZOOM = Math.min((SVG_W - 100) / (maxX - minX), (SVG_H - 120) / (maxY - minY));
+const INITIAL_TX = SVG_W / 2 / INITIAL_ZOOM - (minX + maxX) / 2;
+const INITIAL_TY = SVG_H / 2 / INITIAL_ZOOM - (minY + maxY) / 2;
 
 const generateHexagonPath = (r: number) => {
   const angles = [0, 60, 120, 180, 240, 300];
@@ -63,7 +66,8 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
   getCountryTooltip,
   onCountryKeySelect,
   showResetControl = true,
-  showLabels,
+  showLabels = true,
+  fitPadding = 60,
   showVisited,
   showWishlist,
   showAvoid,
@@ -72,6 +76,7 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
 }) => {
   const { places } = useStore();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [focusedId, setFocusedId] = useState<string | null>(null);
   const baseHighlighted = highlightedCountry ? highlightedCountry.split('-')[0] : null;
   const [isDragging, setIsDragging] = useState(false);
 
@@ -80,10 +85,28 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
   const [tx, setTx] = useState(INITIAL_TX);
   const [ty, setTy] = useState(INITIAL_TY);
   const [zoom, setZoom] = useState(INITIAL_ZOOM);
+  const [svgHeight, setSvgHeight] = useState(SVG_H);
+  const fittedZoom = Math.max(0.1, Math.min((SVG_W - fitPadding * 2) / (maxX - minX), (svgHeight - fitPadding * 2) / (maxY - minY)));
+  const fittedTx = SVG_W / 2 / fittedZoom - (minX + maxX) / 2;
+  const fittedTy = svgHeight / 2 / fittedZoom - (minY + maxY) / 2;
 
   const liveRef = useRef({ tx: INITIAL_TX, ty: INITIAL_TY, zoom: INITIAL_ZOOM });
   const animRef = useRef<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (width > 0 && height > 0) setSvgHeight(SVG_W * height / width);
+    });
+    observer.observe(svg);
+    return () => {
+      observer.disconnect();
+      if (animRef.current) cancelAnimationFrame(animRef.current);
+    };
+  }, []);
 
   // Drag tracking
   const dragRef = useRef<{
@@ -111,13 +134,13 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
     const rect = svgRef.current.getBoundingClientRect();
     return {
       vx: (clientX - rect.left) / rect.width * SVG_W,
-      vy: (clientY - rect.top) / rect.height * SVG_H,
+      vy: (clientY - rect.top) / rect.height * svgHeight,
     };
-  }, []);
+  }, [svgHeight]);
 
   const constrainTranslation = useCallback((proposedTx: number, proposedTy: number, currentZoom: number) => {
     const gx = SVG_W / 2 / currentZoom - proposedTx;
-    const gy = SVG_H / 2 / currentZoom - proposedTy;
+    const gy = svgHeight / 2 / currentZoom - proposedTy;
     const minGx = -200;
     const maxGx = SVG_W + 200;
     const minGy = -150;
@@ -126,16 +149,17 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
     const constrainedGy = Math.max(minGy, Math.min(maxGy, gy));
     return {
       tx: SVG_W / 2 / currentZoom - constrainedGx,
-      ty: SVG_H / 2 / currentZoom - constrainedGy,
+      ty: svgHeight / 2 / currentZoom - constrainedGy,
     };
-  }, []);
+  }, [svgHeight]);
 
   // --- Animation ---
   const animateTo = useCallback((targetTx: number, targetTy: number, targetZoom: number) => {
     if (animRef.current) cancelAnimationFrame(animRef.current);
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const step = () => {
       const live = liveRef.current;
-      const f = 0.1;
+      const f = reduceMotion ? 1 : 0.1;
       live.tx += (targetTx - live.tx) * f;
       live.ty += (targetTy - live.ty) * f;
       live.zoom += (targetZoom - live.zoom) * f;
@@ -162,7 +186,7 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
   // --- Pan to highlighted country ---
   useEffect(() => {
     if (!baseHighlighted) {
-      animateTo(INITIAL_TX, INITIAL_TY, INITIAL_ZOOM);
+      animateTo(fittedTx, fittedTy, fittedZoom);
       return;
     }
     const dot = (hexGridData as Record<string, { x: number; y: number; name: string }>)[baseHighlighted];
@@ -172,9 +196,9 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
     const targetZoom = isMobile ? 4.8 : 3.5;
     // Centre (cx, cy) in viewbox: targetZoom*(cx + targetTx) = SVG_W/2
     const targetTx = SVG_W / 2 / targetZoom - cx;
-    const targetTy = (SVG_H / (isMobile ? 1.7 : 2)) / targetZoom - cy;
+    const targetTy = (svgHeight / (isMobile ? 1.7 : 2)) / targetZoom - cy;
     animateTo(targetTx, targetTy, targetZoom);
-  }, [baseHighlighted, animateTo]);
+  }, [baseHighlighted, animateTo, fittedTx, fittedTy, fittedZoom, svgHeight]);
 
   // --- Wheel zoom: anchored to cursor ---
   const handleWheel = useCallback((e: React.WheelEvent<SVGSVGElement>) => {
@@ -200,6 +224,7 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
   // --- Drag pan ---
   const handleMouseDown = useCallback((e: React.MouseEvent<SVGSVGElement>) => {
     if (e.button !== 0) return;
+    if (animRef.current) cancelAnimationFrame(animRef.current);
     setIsDragging(true);
     hasMovedRef.current = false;
     dragRef.current = {
@@ -216,7 +241,7 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
     const rect = svgRef.current.getBoundingClientRect();
     // Convert screen delta → viewbox delta → group delta
     const dx = (e.clientX - dragRef.current.startX) * (SVG_W / rect.width) / liveRef.current.zoom;
-    const dy = (e.clientY - dragRef.current.startY) * (SVG_H / rect.height) / liveRef.current.zoom;
+    const dy = (e.clientY - dragRef.current.startY) * (svgHeight / rect.height) / liveRef.current.zoom;
     if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
       dragRef.current.moved = true;
       hasMovedRef.current = true;
@@ -230,7 +255,7 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
     liveRef.current.ty = constrained.ty;
     setTx(constrained.tx);
     setTy(constrained.ty);
-  }, [constrainTranslation]);
+  }, [constrainTranslation, svgHeight]);
 
   const handleMouseUp = useCallback(() => { 
     setIsDragging(false);
@@ -283,7 +308,7 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
       const t = e.touches[0];
       const rect = svgRef.current.getBoundingClientRect();
       const dx = (t.clientX - touchRef.current.startX) * (SVG_W / rect.width) / liveRef.current.zoom;
-      const dy = (t.clientY - touchRef.current.startY) * (SVG_H / rect.height) / liveRef.current.zoom;
+      const dy = (t.clientY - touchRef.current.startY) * (svgHeight / rect.height) / liveRef.current.zoom;
       
       if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
         touchRef.current.moved = true;
@@ -323,7 +348,7 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
       setTx(constrained.tx);
       setTy(constrained.ty);
     }
-  }, [constrainTranslation]);
+  }, [constrainTranslation, svgHeight]);
 
   const handleTouchEnd = useCallback((e: React.TouchEvent<SVGSVGElement>) => {
     if (e.touches.length === 1 && touchRef.current) {
@@ -346,8 +371,8 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
 
   const handleResetZoom = useCallback(() => {
     if (animRef.current) cancelAnimationFrame(animRef.current);
-    animateTo(INITIAL_TX, INITIAL_TY, INITIAL_ZOOM);
-  }, [animateTo]);
+    animateTo(fittedTx, fittedTy, fittedZoom);
+  }, [animateTo, fittedTx, fittedTy, fittedZoom]);
 
   const handleCountryClick = useCallback((countryId: string, event: React.MouseEvent) => {
     // Ignore if we were dragging/panning/zooming
@@ -357,7 +382,7 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
   }, [onCountryClick]);
 
   return (
-    <div className="hexagon-map-wrapper" style={{ width: '100%', height: '100%', position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+    <div className="hexagon-map-wrapper">
       {showResetControl && <button
         onClick={handleResetZoom}
         className="map-reset-zoom"
@@ -370,14 +395,8 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
 
       <svg
         ref={svgRef}
-        viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-        style={{
-          width: '100%',
-          height: '100%',
-          outline: 'none',
-          cursor: isDragging ? 'grabbing' : 'grab',
-          touchAction: 'none'
-        }}
+        viewBox={`0 0 ${SVG_W} ${svgHeight}`}
+        className={`hexagon-map${isDragging ? ' hexagon-map--dragging' : ''}`}
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
@@ -389,15 +408,7 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
         onTouchCancel={handleTouchEnd}
       >
         <g transform={`scale(${zoom}) translate(${tx}, ${ty})`}>
-          {Object.entries(hexGridData)
-            .sort(([idA], [idB]) => {
-              const isAActive = idA === baseHighlighted || idA === hoveredId;
-              const isBActive = idB === baseHighlighted || idB === hoveredId;
-              if (isAActive && !isBActive) return 1;
-              if (!isAActive && isBActive) return -1;
-              return 0;
-            })
-            .map(([countryId, dot]) => {
+          {Object.entries(hexGridData).map(([countryId, dot]) => {
               const status = places[countryId]?.status || 'NONE';
               const isHovered = hoveredId === countryId;
               const isHighlighted = baseHighlighted === countryId || selectedCountry === countryId;
@@ -406,8 +417,9 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
               const { cx, cy } = hexCenter(dot);
 
               return (
-                <g key={countryId}>
+                <g key={countryId} data-country={countryId}>
                   <path
+                    className="hexagon-map__country"
                     d={HEX_PATH}
                     role={onCountryKeySelect ? 'button' : undefined}
                     tabIndex={onCountryKeySelect ? 0 : undefined}
@@ -415,11 +427,12 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
                     aria-description={onCountryKeySelect ? tooltipLabel : undefined}
                     aria-pressed={onCountryKeySelect ? selectedCountry === countryId : undefined}
                     onKeyDown={event => { if (onCountryKeySelect && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); hideMapTooltip(); onCountryKeySelect(countryId); } }}
-                    transform={`translate(${cx}, ${cy}) ${isHighlighted ? 'scale(1.15)' : isHovered ? 'scale(1.05)' : 'scale(1)'}`}
+                    onFocus={() => setFocusedId(countryId)}
+                    onBlur={() => setFocusedId(null)}
+                    transform={`translate(${cx}, ${cy})`}
                     fill={getCountryFill?.(countryId) ?? getFillColor(status, isHovered || isHighlighted, false, showVisited, showWishlist, showAvoid, showRevisit)}
-                    stroke={isHighlighted ? "var(--accent-highlight)" : "var(--map-stroke)"}
-                    strokeWidth={isHighlighted ? 1.6 : 0.8}
-                    style={{ cursor: 'pointer', outline: 'none', transition: 'fill 0.2s ease, stroke 0.2s ease, stroke-width 0.2s ease, transform 0.2s ease' }}
+                    stroke="var(--map-stroke)"
+                    strokeWidth={0.8}
                   onMouseEnter={(e) => {
                     if (window.matchMedia('(hover: hover)').matches) {
                       setHoveredId(countryId);
@@ -437,6 +450,7 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
                 />
                 {showLabels && (
                   <text
+                    className="hexagon-map__label"
                     x={cx}
                     y={cy}
                     textAnchor="middle"
@@ -446,7 +460,6 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
                     stroke="var(--bg-base-100)"
                     strokeWidth="0.8px"
                     paintOrder="stroke fill"
-                    style={{ pointerEvents: 'none', fontWeight: 800 }}
                   >
                     {countryId}
                   </text>
@@ -454,6 +467,17 @@ const HexagonMapBase: React.FC<HexagonMapProps> = ({
               </g>
             );
           })}
+          {/* Fixed hit targets below, persistent selection outlines above every tile. */}
+          <g className="hexagon-map__highlights" aria-hidden="true">
+            {[...new Set([hoveredId, focusedId, selectedCountry, baseHighlighted])].map(countryId => {
+              if (!countryId || !hexGridData[countryId]) return null;
+              const { cx, cy } = hexCenter(hexGridData[countryId]);
+              const selected = countryId === selectedCountry || countryId === baseHighlighted;
+              return <path key={countryId} data-highlight={countryId} d={HEX_PATH}
+                className={`hexagon-map__outline${selected ? ' hexagon-map__outline--selected' : ''}`}
+                transform={`translate(${cx}, ${cy})`} vectorEffect="non-scaling-stroke" />;
+            })}
+          </g>
         </g>
       </svg>
     </div>

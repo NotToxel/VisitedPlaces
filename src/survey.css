@@ -1337,7 +1337,23 @@ main { background: var(--survey-ground); }
 .compare-map-views button[aria-pressed="true"] { border-color: var(--survey-line); background: var(--survey-active); color: var(--survey-ink); }
 .compare-map-views button:hover, .compare-map-reset:hover { background: var(--survey-ground); color: var(--survey-ink); }
 .compare-map-views button:focus-visible, .compare-map-reset:focus-visible, .compare-map-search button:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
-.compare-scale-map .hexagon-map-wrapper path:focus-visible { stroke: var(--accent-highlight); stroke-width: 2; }
+.hexagon-map-wrapper { width: 100%; height: 100%; min-height: 0; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.hexagon-map { width: 100%; height: 100%; outline: none; cursor: grab; touch-action: none; }
+.hexagon-map--dragging { cursor: grabbing; }
+.hexagon-map__country { cursor: pointer; outline: none; transition: fill .2s ease; }
+.hexagon-map__label { pointer-events: none; font-weight: 800; }
+.hexagon-map__highlights { pointer-events: none; }
+.hexagon-map__outline { fill: none; stroke: var(--accent-primary); stroke-width: 2; stroke-linejoin: round; }
+.hexagon-map__outline--selected { stroke: var(--accent-highlight); stroke-width: 2.5; }
+.compare-scale-map--hex .compare-scale-map__viewport { height: clamp(360px, 42vw, 520px); }
+.standard-map-wrapper--reveal > .rsm-svg,
+.survey-map-viewport--hex-regions > .region-card-grid { animation: hex-region-reveal .24s ease-out; }
+@keyframes hex-region-reveal { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .hexagon-map__country { transition: none; }
+  .standard-map-wrapper--reveal > .rsm-svg,
+  .survey-map-viewport--hex-regions > .region-card-grid { animation: none; }
+}
 @media (max-width: 768px) {
   .compare-map-search { flex-basis: 100%; }
   .compare-scale-map__header { gap: 8px; }

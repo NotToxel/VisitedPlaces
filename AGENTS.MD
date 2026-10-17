@@ -1,6 +1,6 @@
 # AGENTS.MD — VisitedPlaces Project Guide
 
-> **Version**: 2.6.1
+> **Version**: 2.6.2
 > **Last Updated**: 2026-10-17
 > **Status**: Active Development
 
@@ -260,7 +260,7 @@ We use [Semantic Versioning](https://semver.org/):
 
 ### Current Version
 
-`2.6.1` — Shared flag loading and curated topology caching avoid duplicate downloads.
+`2.6.2` — Improved hex geography, stable selection outlines, comparison sizing, and direct regional navigation.
 
 ### Display
 

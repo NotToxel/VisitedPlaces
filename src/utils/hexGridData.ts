@@ -1,8 +1,15 @@
-export const hexGridData: Record<string, {name: string, x: number, y: number}> = {
+/**
+ * Equal-area country cartogram on a pointy-top, odd-row offset grid.
+ * Mainland countries form continuous landmasses; sea cells separate islands.
+ * Positions preserve regional silhouettes, not every bilateral land border:
+ * a single hex has only six neighbours, fewer than some countries have.
+ * Keep the topology checks in hexGridData.test.ts passing when moving tiles.
+ */
+export const hexGridData: Record<string, { name: string; x: number; y: number }> = {
   "AFG": {
     "name": "Afghanistan",
-    "x": 22,
-    "y": 8
+    "x": 21,
+    "y": 6
   },
   "ALB": {
     "name": "Albania",
@@ -12,37 +19,37 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   "DZA": {
     "name": "Algeria",
     "x": 13,
-    "y": 11
+    "y": 13
   },
   "AGO": {
     "name": "Angola",
     "x": 13,
-    "y": 17
+    "y": 19
   },
   "ATA": {
     "name": "Antarctica",
     "x": 15,
-    "y": 23
+    "y": 26
   },
   "ATG": {
     "name": "Antigua & Barbuda",
-    "x": 7,
-    "y": 4
+    "x": 9,
+    "y": 5
   },
   "ARG": {
     "name": "Argentina",
-    "x": 6,
+    "x": 5,
     "y": 14
   },
   "ARM": {
     "name": "Armenia",
     "x": 20,
-    "y": 6
+    "y": 7
   },
   "AUS": {
     "name": "Australia",
-    "x": 24,
-    "y": 19
+    "x": 26,
+    "y": 20
   },
   "AUT": {
     "name": "Austria",
@@ -51,18 +58,18 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "AZE": {
     "name": "Azerbaijan",
-    "x": 21,
-    "y": 7
+    "x": 20,
+    "y": 8
   },
   "BHS": {
     "name": "Bahamas",
-    "x": 4,
-    "y": 2
+    "x": 6,
+    "y": 4
   },
   "BHR": {
     "name": "Bahrain",
-    "x": 20,
-    "y": 9
+    "x": 21,
+    "y": 13
   },
   "BGD": {
     "name": "Bangladesh",
@@ -71,8 +78,8 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "BRB": {
     "name": "Barbados",
-    "x": 8,
-    "y": 6
+    "x": 10,
+    "y": 8
   },
   "BLR": {
     "name": "Belarus",
@@ -86,23 +93,23 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "BLZ": {
     "name": "Belize",
-    "x": 2,
-    "y": 3
+    "x": 3,
+    "y": 5
   },
   "BEN": {
     "name": "Benin",
     "x": 15,
-    "y": 14
+    "y": 16
   },
   "BTN": {
     "name": "Bhutan",
-    "x": 24,
+    "x": 23,
     "y": 7
   },
   "BOL": {
     "name": "Bolivia",
     "x": 6,
-    "y": 11
+    "y": 12
   },
   "BIH": {
     "name": "Bosnia & Herzegovina",
@@ -112,17 +119,17 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   "BWA": {
     "name": "Botswana",
     "x": 15,
-    "y": 18
+    "y": 20
   },
   "BRA": {
     "name": "Brazil",
-    "x": 8,
+    "x": 7,
     "y": 11
   },
   "BRN": {
     "name": "Brunei Darussalam",
     "x": 25,
-    "y": 12
+    "y": 14
   },
   "BGR": {
     "name": "Bulgaria",
@@ -132,82 +139,82 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   "BFA": {
     "name": "Burkina Faso",
     "x": 13,
-    "y": 13
+    "y": 15
   },
   "BDI": {
     "name": "Burundi",
     "x": 15,
-    "y": 16
+    "y": 18
   },
   "KHM": {
     "name": "Cambodia",
-    "x": 25,
+    "x": 24,
     "y": 10
   },
   "CMR": {
     "name": "Cameroon",
     "x": 14,
-    "y": 15
+    "y": 17
   },
   "CAN": {
     "name": "Canada",
-    "x": 1,
-    "y": 1
+    "x": 3,
+    "y": 2
   },
   "CPV": {
     "name": "Cabo Verde",
-    "x": 10,
+    "x": 9,
     "y": 15
   },
   "CAF": {
     "name": "Central African Republic",
     "x": 16,
-    "y": 14
+    "y": 16
   },
   "TCD": {
     "name": "Chad",
     "x": 14,
-    "y": 13
+    "y": 15
   },
   "CHL": {
     "name": "Chile",
-    "x": 6,
+    "x": 5,
     "y": 13
   },
   "CHN": {
     "name": "China",
-    "x": 24,
-    "y": 6
+    "x": 21,
+    "y": 4
   },
   "COL": {
     "name": "Colombia",
     "x": 5,
-    "y": 9
+    "y": 10
   },
   "COM": {
     "name": "Comoros",
-    "x": 18,
-    "y": 18
+    "x": 20,
+    "y": 20
   },
   "COG": {
     "name": "Congo",
     "x": 14,
-    "y": 16
+    "y": 18
   },
   "COD": {
     "name": "Congo (Democratic Republic of the)",
     "x": 15,
-    "y": 15
+    "y": 17
   },
   "CRI": {
     "name": "Costa Rica",
-    "x": 3,
-    "y": 7
+    "x": 4,
+    "y": 8
   },
   "CIV": {
     "name": "Côte d'Ivoire",
     "x": 12,
-    "y": 15
+    "y": 17
   },
   "HRV": {
     "name": "Croatia",
@@ -216,13 +223,13 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "CUB": {
     "name": "Cuba",
-    "x": 4,
-    "y": 3
+    "x": 6,
+    "y": 5
   },
   "CYP": {
     "name": "Cyprus",
-    "x": 17,
-    "y": 10
+    "x": 15,
+    "y": 11
   },
   "CZE": {
     "name": "Czech Republic",
@@ -237,42 +244,42 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   "DJI": {
     "name": "Djibouti",
     "x": 17,
-    "y": 13
+    "y": 15
   },
   "DMA": {
     "name": "Dominica",
-    "x": 7,
+    "x": 9,
     "y": 7
   },
   "DOM": {
     "name": "Dominican Republic",
-    "x": 6,
-    "y": 4
+    "x": 8,
+    "y": 5
   },
   "ECU": {
     "name": "Ecuador",
-    "x": 5,
-    "y": 10
+    "x": 4,
+    "y": 11
   },
   "EGY": {
     "name": "Egypt",
     "x": 16,
-    "y": 11
+    "y": 13
   },
   "SLV": {
     "name": "El Salvador",
-    "x": 1,
-    "y": 5
+    "x": 2,
+    "y": 6
   },
   "GNQ": {
     "name": "Equatorial Guinea",
     "x": 13,
-    "y": 16
+    "y": 18
   },
   "ERI": {
     "name": "Eritrea",
     "x": 16,
-    "y": 13
+    "y": 15
   },
   "EST": {
     "name": "Estonia",
@@ -282,12 +289,12 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   "ETH": {
     "name": "Ethiopia",
     "x": 17,
-    "y": 14
+    "y": 16
   },
   "FJI": {
     "name": "Fiji",
-    "x": 27,
-    "y": 19
+    "x": 30,
+    "y": 18
   },
   "FIN": {
     "name": "Finland",
@@ -302,16 +309,16 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   "GAB": {
     "name": "Gabon",
     "x": 14,
-    "y": 17
+    "y": 19
   },
   "GMB": {
     "name": "Gambia",
     "x": 12,
-    "y": 12
+    "y": 14
   },
   "GEO": {
     "name": "Georgia",
-    "x": 21,
+    "x": 19,
     "y": 6
   },
   "DEU": {
@@ -322,7 +329,7 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   "GHA": {
     "name": "Ghana",
     "x": 13,
-    "y": 14
+    "y": 16
   },
   "GRC": {
     "name": "Greece",
@@ -331,43 +338,43 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "GRL": {
     "name": "Greenland",
-    "x": 8,
+    "x": 7,
     "y": 1
   },
   "GRD": {
     "name": "Grenada",
-    "x": 7,
-    "y": 8
+    "x": 10,
+    "y": 9
   },
   "GTM": {
     "name": "Guatemala",
-    "x": 1,
-    "y": 4
+    "x": 2,
+    "y": 5
   },
   "GIN": {
     "name": "Guinea",
     "x": 11,
-    "y": 14
+    "y": 16
   },
   "GNB": {
     "name": "Guinea-Bissau",
     "x": 11,
-    "y": 13
+    "y": 15
   },
   "GUY": {
     "name": "Guyana",
-    "x": 6,
+    "x": 7,
     "y": 10
   },
   "HTI": {
     "name": "Haiti",
-    "x": 5,
-    "y": 4
+    "x": 7,
+    "y": 5
   },
   "HND": {
     "name": "Honduras",
-    "x": 2,
-    "y": 5
+    "x": 3,
+    "y": 6
   },
   "HUN": {
     "name": "Hungary",
@@ -382,32 +389,32 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   "IND": {
     "name": "India",
     "x": 22,
-    "y": 9
+    "y": 8
   },
   "IDN": {
     "name": "Indonesia",
     "x": 25,
-    "y": 13
+    "y": 15
   },
   "IRN": {
     "name": "Iran (Islamic Republic of)",
-    "x": 20,
+    "x": 21,
     "y": 8
   },
   "IRQ": {
     "name": "Iraq",
     "x": 20,
-    "y": 7
+    "y": 9
   },
   "IRL": {
     "name": "Ireland",
     "x": 10,
-    "y": 4
+    "y": 3
   },
   "ISR": {
     "name": "Israel",
-    "x": 18,
-    "y": 10
+    "x": 17,
+    "y": 12
   },
   "ITA": {
     "name": "Italy",
@@ -416,43 +423,43 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "JAM": {
     "name": "Jamaica",
-    "x": 4,
-    "y": 4
+    "x": 6,
+    "y": 6
   },
   "JPN": {
     "name": "Japan",
-    "x": 27,
-    "y": 6
+    "x": 25,
+    "y": 4
   },
   "JOR": {
     "name": "Jordan",
-    "x": 18,
-    "y": 8
+    "x": 17,
+    "y": 11
   },
   "KAZ": {
     "name": "Kazakhstan",
-    "x": 24,
-    "y": 5
+    "x": 18,
+    "y": 3
   },
   "KEN": {
     "name": "Kenya",
     "x": 17,
-    "y": 15
+    "y": 17
   },
   "KIR": {
     "name": "Kiribati",
-    "x": 27,
-    "y": 17
+    "x": 31,
+    "y": 15
   },
   "PRK": {
     "name": "North Korea",
-    "x": 25,
-    "y": 6
+    "x": 22,
+    "y": 4
   },
   "KOR": {
     "name": "South Korea",
-    "x": 25,
-    "y": 7
+    "x": 23,
+    "y": 4
   },
   "XKX": {
     "name": "Kosovo",
@@ -462,16 +469,16 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   "KWT": {
     "name": "Kuwait",
     "x": 19,
-    "y": 8
+    "y": 10
   },
   "KGZ": {
     "name": "Kyrgyzstan",
-    "x": 23,
-    "y": 6
+    "x": 19,
+    "y": 4
   },
   "LAO": {
     "name": "Lao People's Democratic Republic",
-    "x": 25,
+    "x": 24,
     "y": 9
   },
   "LVA": {
@@ -487,17 +494,17 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   "LSO": {
     "name": "Lesotho",
     "x": 17,
-    "y": 19
+    "y": 21
   },
   "LBR": {
     "name": "Liberia",
     "x": 12,
-    "y": 14
+    "y": 16
   },
   "LBY": {
     "name": "Libya",
     "x": 15,
-    "y": 11
+    "y": 13
   },
   "LTU": {
     "name": "Lithuania",
@@ -516,58 +523,58 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "MDG": {
     "name": "Madagascar",
-    "x": 19,
-    "y": 19
+    "x": 21,
+    "y": 21
   },
   "MWI": {
     "name": "Malawi",
     "x": 15,
-    "y": 17
+    "y": 19
   },
   "MYS": {
     "name": "Malaysia",
-    "x": 24,
+    "x": 23,
     "y": 11
   },
   "MDV": {
     "name": "Maldives",
     "x": 21,
-    "y": 12
+    "y": 15
   },
   "MLI": {
     "name": "Mali",
     "x": 14,
-    "y": 12
+    "y": 14
   },
   "MLT": {
     "name": "Malta",
-    "x": 11,
-    "y": 8
+    "x": 12,
+    "y": 10
   },
   "MHL": {
     "name": "Marshall Islands",
-    "x": 26,
-    "y": 15
+    "x": 31,
+    "y": 14
   },
   "MRT": {
     "name": "Mauritania",
     "x": 11,
-    "y": 12
+    "y": 14
   },
   "MUS": {
     "name": "Mauritius",
-    "x": 19,
-    "y": 20
+    "x": 21,
+    "y": 22
   },
   "MEX": {
     "name": "Mexico",
-    "x": 1,
-    "y": 3
+    "x": 3,
+    "y": 4
   },
   "FSM": {
     "name": "Micronesia (Federated States of)",
-    "x": 26,
-    "y": 16
+    "x": 30,
+    "y": 14
   },
   "MDA": {
     "name": "Moldova (Republic of)",
@@ -576,8 +583,8 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "MNG": {
     "name": "Mongolia",
-    "x": 25,
-    "y": 5
+    "x": 20,
+    "y": 3
   },
   "MNE": {
     "name": "Montenegro",
@@ -587,12 +594,12 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   "MAR": {
     "name": "Morocco",
     "x": 12,
-    "y": 11
+    "y": 13
   },
   "MOZ": {
     "name": "Mozambique",
     "x": 16,
-    "y": 17
+    "y": 19
   },
   "MMR": {
     "name": "Myanmar",
@@ -602,17 +609,17 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   "NAM": {
     "name": "Namibia",
     "x": 15,
-    "y": 19
+    "y": 21
   },
   "NRU": {
     "name": "Nauru",
-    "x": 26,
-    "y": 17
+    "x": 30,
+    "y": 15
   },
   "NPL": {
     "name": "Nepal",
-    "x": 23,
-    "y": 9
+    "x": 22,
+    "y": 7
   },
   "NLD": {
     "name": "Netherlands",
@@ -621,23 +628,23 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "NZL": {
     "name": "New Zealand",
-    "x": 26,
-    "y": 21
+    "x": 29,
+    "y": 22
   },
   "NIC": {
     "name": "Nicaragua",
-    "x": 2,
-    "y": 6
+    "x": 3,
+    "y": 7
   },
   "NER": {
     "name": "Niger",
     "x": 15,
-    "y": 12
+    "y": 14
   },
   "NGA": {
     "name": "Nigeria",
     "x": 13,
-    "y": 15
+    "y": 17
   },
   "NOR": {
     "name": "Norway",
@@ -647,42 +654,42 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   "OMN": {
     "name": "Oman",
     "x": 19,
-    "y": 11
+    "y": 12
   },
   "PAK": {
     "name": "Pakistan",
     "x": 21,
-    "y": 8
+    "y": 7
   },
   "PLW": {
     "name": "Palau",
-    "x": 25,
-    "y": 16
+    "x": 29,
+    "y": 14
   },
   "PAN": {
     "name": "Panama",
     "x": 4,
-    "y": 8
+    "y": 9
   },
   "PNG": {
     "name": "Papua New Guinea",
-    "x": 25,
-    "y": 17
+    "x": 28,
+    "y": 16
   },
   "PRY": {
     "name": "Paraguay",
     "x": 6,
-    "y": 12
+    "y": 13
   },
   "PER": {
     "name": "Peru",
     "x": 5,
-    "y": 11
+    "y": 12
   },
   "PHL": {
     "name": "Philippines",
-    "x": 26,
-    "y": 11
+    "x": 28,
+    "y": 12
   },
   "POL": {
     "name": "Poland",
@@ -696,8 +703,8 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "QAT": {
     "name": "Qatar",
-    "x": 19,
-    "y": 10
+    "x": 20,
+    "y": 11
   },
   "ROU": {
     "name": "Romania",
@@ -706,48 +713,48 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "RUS": {
     "name": "Russian Federation",
-    "x": 25,
-    "y": 4
+    "x": 18,
+    "y": 2
   },
   "RWA": {
     "name": "Rwanda",
     "x": 16,
-    "y": 16
+    "y": 18
   },
   "KNA": {
     "name": "St. Kitts & Nevis",
-    "x": 6,
-    "y": 5
+    "x": 9,
+    "y": 6
   },
   "LCA": {
     "name": "St. Lucia",
-    "x": 7,
-    "y": 5
+    "x": 9,
+    "y": 8
   },
   "VCT": {
     "name": "St. Vincent & the Grenadines",
-    "x": 7,
-    "y": 6
+    "x": 8,
+    "y": 8
   },
   "WSM": {
     "name": "Samoa",
-    "x": 28,
+    "x": 32,
     "y": 18
   },
   "STP": {
     "name": "Sao Tome and Principe",
-    "x": 11,
-    "y": 16
+    "x": 9,
+    "y": 18
   },
   "SAU": {
     "name": "Saudi Arabia",
-    "x": 19,
-    "y": 9
+    "x": 18,
+    "y": 11
   },
   "SEN": {
     "name": "Senegal",
     "x": 13,
-    "y": 12
+    "y": 14
   },
   "SRB": {
     "name": "Serbia",
@@ -756,18 +763,18 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "SYC": {
     "name": "Seychelles",
-    "x": 18,
-    "y": 17
+    "x": 20,
+    "y": 19
   },
   "SLE": {
     "name": "Sierra Leone",
     "x": 12,
-    "y": 13
+    "y": 15
   },
   "SGP": {
     "name": "Singapore",
     "x": 24,
-    "y": 13
+    "y": 14
   },
   "SVK": {
     "name": "Slovakia",
@@ -781,28 +788,28 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "SLB": {
     "name": "Solomon Islands",
-    "x": 26,
-    "y": 18
+    "x": 29,
+    "y": 17
   },
   "SOL": {
     "name": "Somaliland",
     "x": 19,
-    "y": 14
+    "y": 16
   },
   "SOM": {
     "name": "Somalia",
     "x": 18,
-    "y": 14
+    "y": 16
   },
   "ZAF": {
     "name": "South Africa",
     "x": 16,
-    "y": 20
+    "y": 22
   },
   "SSD": {
     "name": "South Sudan",
     "x": 15,
-    "y": 13
+    "y": 15
   },
   "ESP": {
     "name": "Spain",
@@ -811,23 +818,23 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "LKA": {
     "name": "Sri Lanka",
-    "x": 22,
-    "y": 11
+    "x": 23,
+    "y": 14
   },
   "SDN": {
     "name": "Sudan",
     "x": 16,
-    "y": 12
+    "y": 14
   },
   "SUR": {
     "name": "Suriname",
-    "x": 7,
-    "y": 11
+    "x": 8,
+    "y": 10
   },
   "SWZ": {
     "name": "Swaziland",
     "x": 16,
-    "y": 19
+    "y": 21
   },
   "SWE": {
     "name": "Sweden",
@@ -842,47 +849,47 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   "SYR": {
     "name": "Syria",
     "x": 19,
-    "y": 7
+    "y": 8
   },
   "TJK": {
     "name": "Tajikistan",
-    "x": 23,
-    "y": 7
+    "x": 20,
+    "y": 6
   },
   "TZA": {
     "name": "Tanzania",
     "x": 17,
-    "y": 16
+    "y": 18
   },
   "THA": {
     "name": "Thailand",
-    "x": 24,
+    "x": 23,
     "y": 10
   },
   "TLS": {
     "name": "Timor-Leste",
-    "x": 25,
-    "y": 14
+    "x": 26,
+    "y": 16
   },
   "TGO": {
     "name": "Togo",
     "x": 14,
-    "y": 14
+    "y": 16
   },
   "TON": {
     "name": "Tonga",
-    "x": 28,
+    "x": 31,
     "y": 19
   },
   "TTO": {
     "name": "Trinidad & Tobago",
-    "x": 7,
+    "x": 9,
     "y": 9
   },
   "TUN": {
     "name": "Tunisia",
     "x": 14,
-    "y": 11
+    "y": 13
   },
   "TUR": {
     "name": "Turkey",
@@ -891,18 +898,18 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "TKM": {
     "name": "Turkmenistan",
-    "x": 22,
-    "y": 7
+    "x": 20,
+    "y": 5
   },
   "TUV": {
     "name": "Tuvalu",
-    "x": 27,
-    "y": 18
+    "x": 31,
+    "y": 17
   },
   "UGA": {
     "name": "Uganda",
     "x": 16,
-    "y": 15
+    "y": 17
   },
   "UKR": {
     "name": "Ukraine",
@@ -911,63 +918,63 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "ARE": {
     "name": "United Arab Emirates",
-    "x": 20,
-    "y": 10
+    "x": 19,
+    "y": 11
   },
   "GBR": {
     "name": "Great Britain and Northern Ireland",
     "x": 11,
-    "y": 4
+    "y": 3
   },
   "USA": {
     "name": "United States of America",
-    "x": 1,
-    "y": 2
+    "x": 3,
+    "y": 3
   },
   "URY": {
     "name": "Uruguay",
     "x": 7,
-    "y": 12
+    "y": 13
   },
   "UZB": {
     "name": "Uzbekistan",
-    "x": 22,
-    "y": 6
+    "x": 19,
+    "y": 5
   },
   "VUT": {
     "name": "Vanuatu",
-    "x": 26,
-    "y": 19
+    "x": 29,
+    "y": 18
   },
   "VEN": {
     "name": "Venezuela",
     "x": 6,
-    "y": 9
+    "y": 10
   },
   "VNM": {
     "name": "Viet Nam",
-    "x": 26,
+    "x": 25,
     "y": 9
   },
   "YEM": {
     "name": "Yemen",
     "x": 18,
-    "y": 11
+    "y": 12
   },
   "ZMB": {
     "name": "Zambia",
     "x": 14,
-    "y": 18
+    "y": 20
   },
   "ZWE": {
     "name": "Zimbabwe",
     "x": 16,
-    "y": 18
+    "y": 20
   },
   "TWN": {
     "name": "Taiwan",
-    "x": 26,
-    "y": 8
+    "x": 28,
+    "y": 9
   },
   "HKG": {
     "name": "Hong Kong",
@@ -976,7 +983,7 @@ export const hexGridData: Record<string, {name: string, x: number, y: number}> =
   },
   "MAC": {
     "name": "Macau",
-    "x": 27,
-    "y": 10
+    "x": 26,
+    "y": 8
   }
 };
