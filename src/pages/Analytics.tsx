@@ -3,12 +3,15 @@ import { useStore } from '../store/useStore';
 import { COUNTRIES } from '../data/countries';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend } from 'recharts';
 import { BarChart3, Globe, Award, Trophy, Compass, Heart, CheckCircle2, Lock, ChevronDown, Milestone } from 'lucide-react';
-import { fetchSubRegions, hasDrilldownSupport } from '../utils/topojsonCache';
+import regionCounts from '../data/regionCounts.json';
 import { getAchievements, getTravelerLevel } from '../utils/achievements';
 import type { Achievement } from '../utils/achievements';
 import { ResidencyTimeline } from '../components/analytics/ResidencyTimeline';
 
 const ACHIEVEMENT_ICONS = { countries: Trophy, continents: Globe, regions: Milestone, wishlist: Heart, revisit: Compass };
+// Bundled alongside the directory index: available on the first render, offline,
+// without downloading geography or resetting totals whenever this route mounts.
+const subRegionTotals: Readonly<Record<string, number>> = regionCounts;
 
 function AchievementList({ achievements }: { achievements: Achievement[] }): React.ReactElement {
   return (
@@ -102,39 +105,6 @@ const Analytics: React.FC = () => {
   const totalExplored = stats.visited + stats.revisit;
   const percentVisited = totalCountries > 0 ? ((totalExplored / totalCountries) * 100).toFixed(1) : '0';
 
-  // Sub-region dynamic totals loader
-  const [subRegionTotals, setSubRegionTotals] = useState<Record<string, number>>({
-    'USA': 51,
-    'GBR': 124,
-    'SGP': 55
-  });
-
-  // Load sub-regions dynamically to get total counts
-  useEffect(() => {
-    // Find all countries that have at least one tracked sub-region
-    const countriesWithRegions = new Set<string>();
-    Object.entries(places).forEach(([key, value]) => {
-      if (key.includes('-')) {
-        countriesWithRegions.add(key.split('-')[0]);
-      } else if (value.regions && Object.keys(value.regions).length > 0) {
-        countriesWithRegions.add(key);
-      }
-    });
-
-    countriesWithRegions.forEach((countryId) => {
-      if (subRegionTotals[countryId] === undefined) {
-        fetchSubRegions(countryId).then(list => {
-          if (list && list.length > 0) {
-            setSubRegionTotals(prev => ({
-              ...prev,
-              [countryId]: list.length
-            }));
-          }
-        });
-      }
-    });
-  }, [places, subRegionTotals]);
-
   // Aggregate sub-region stats per country
   const subRegionStats = useMemo(() => {
     const statsMap: Record<string, { visited: number; wishlist: number; avoid: number; total: number }> = {};
@@ -143,7 +113,7 @@ const Analytics: React.FC = () => {
       // 1. Process flat keys
       if (key.includes('-')) {
         const [parentCode] = key.split('-');
-        if (!hasDrilldownSupport(parentCode)) return;
+        if ((subRegionTotals[parentCode] ?? 0) < 2) return;
 
         if (!statsMap[parentCode]) {
           statsMap[parentCode] = { visited: 0, wishlist: 0, avoid: 0, total: subRegionTotals[parentCode] || 0 };
@@ -155,7 +125,7 @@ const Analytics: React.FC = () => {
       }
       // 2. Process nested keys
       else if (value.regions) {
-        if (!hasDrilldownSupport(key)) return;
+        if ((subRegionTotals[key] ?? 0) < 2) return;
 
         if (!statsMap[key]) {
           statsMap[key] = { visited: 0, wishlist: 0, avoid: 0, total: subRegionTotals[key] || 0 };
@@ -177,7 +147,7 @@ const Analytics: React.FC = () => {
       .map(([countryId, item]) => {
         const country = COUNTRIES.find(c => c.id === countryId);
         const explored = item.visited;
-        const total = item.total || explored; // fallback to explored if total not loaded yet
+        const total = item.total;
         const percent = total > 0 ? Math.round((explored / total) * 100) : 0;
 
         return {
@@ -193,7 +163,7 @@ const Analytics: React.FC = () => {
       })
       .filter(item => (item.visited + item.wishlist + item.avoid) > 0)
       .sort((a, b) => b.percent - a.percent);
-  }, [places, subRegionTotals]);
+  }, [places]);
 
   const levelInfo = useMemo(() => getTravelerLevel(totalExplored), [totalExplored]);
   const achievements = useMemo(() => getAchievements(places), [places]);

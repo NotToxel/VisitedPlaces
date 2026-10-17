@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson/ne_10m_admin_1_states_provinces.geojson"
 SINGAPORE = "https://raw.githubusercontent.com/yinshanyang/singapore/master/maps/2-planning-area.geojson"
 OUTPUT = ROOT / "src" / "data" / "regionSearchIndex.json"
+COUNTS_OUTPUT = ROOT / "src" / "data" / "regionCounts.json"
 
 
 def slug(value: str) -> str:
@@ -107,6 +108,12 @@ def main() -> None:
 
     rows.sort(key=lambda row: (row[2].casefold(), row[0], row[1]))
     OUTPUT.write_text(json.dumps(rows, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    # Insights only needs denominators, so keep its synchronous bundle small.
+    region_ids: dict[str, set[str]] = defaultdict(set)
+    for country, identifier, _ in rows:
+        region_ids[country].add(identifier)
+    counts = {country: len(ids) for country, ids in sorted(region_ids.items())}
+    COUNTS_OUTPUT.write_text(json.dumps(counts, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {len(rows):,} regions ({OUTPUT.stat().st_size:,} bytes) to {OUTPUT}")
 
 

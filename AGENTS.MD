@@ -1,6 +1,6 @@
 # AGENTS.MD — VisitedPlaces Project Guide
 
-> **Version**: 2.6.3
+> **Version**: 2.6.4
 > **Last Updated**: 2026-10-17
 > **Status**: Active Development
 
@@ -260,7 +260,7 @@ We use [Semantic Versioning](https://semver.org/):
 
 ### Current Version
 
-`2.6.3` — Clearer Places filters, sorting, and typed search matches; lightweight region lists with immediate country selection and retry.
+`2.6.4` — Bundled region totals keep Insights coverage accurate and available offline without geography downloads.
 
 ### Display
 
