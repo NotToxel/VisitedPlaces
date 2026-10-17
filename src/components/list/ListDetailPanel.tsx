@@ -1,10 +1,9 @@
 import React from 'react';
-import { Ban, Check, Globe, Heart, Home, Layers, Loader2, RotateCcw, Search, Trophy, X } from 'lucide-react';
+import { Ban, Check, Globe, Heart, Home, Loader2, RotateCcw, Search, Trophy, X } from 'lucide-react';
 import type { Country } from '../../data/countries';
 import type { PlaceStatus, UserPlacesMap } from '../../store/useStore';
 import { useStore } from '../../store/useStore';
 import type { TopoRegion } from '../../utils/topojsonCache';
-import { hasDrilldownSupport } from '../../utils/topojsonCache';
 import { fuzzyMatch } from '../../utils/searchUtils';
 import { FlagImage } from '../common/FlagImage';
 import { ResidencyPeriodEditor } from '../common/ResidencyPeriodEditor';
@@ -25,6 +24,8 @@ interface ListDetailPanelProps {
   places: UserPlacesMap;
   subRegionsByCountry: Record<string, TopoRegion[]>;
   loadingSubRegions: Record<string, boolean>;
+  regionErrors: Record<string, boolean>;
+  retrySubRegions: (id: string) => void;
   subRegionSearch: string;
   setSubRegionSearch: React.Dispatch<React.SetStateAction<string>>;
   subRegionFilter: StatusFilter;
@@ -37,7 +38,7 @@ interface ListDetailPanelProps {
 }
 
 export function ListDetailPanel({
-  selectedCountry, stats, places, subRegionsByCountry, loadingSubRegions,
+  selectedCountry, stats, places, subRegionsByCountry, loadingSubRegions, regionErrors, retrySubRegions,
   subRegionSearch, setSubRegionSearch, subRegionFilter, setSubRegionFilter,
   subRegionCounts, selectCountry, handleStatusChange, handleMarkAllVisited,
   handleClearAllRegions,
@@ -115,9 +116,9 @@ export function ListDetailPanel({
               </div>
             </div>
 
-            <div className="card bg-base-200/30 border border-base-300/40 p-3 rounded-xl flex items-center justify-center text-center mt-auto">
-              <Globe className="text-base-content/20 mb-1.5" size={24} />
-              <p className="text-[10px] text-base-content/50 leading-relaxed font-semibold">
+            <div className="survey-detail-panel__hint">
+              <Globe aria-hidden="true" size={24} />
+              <p>
                 Click any country in the directory to explore its information and manage sub-regions.
               </p>
             </div>
@@ -126,7 +127,8 @@ export function ListDetailPanel({
       );
     }
 
-    const hasSubRegions = hasDrilldownSupport(selectedCountry.id);
+    const hasSubRegions = Boolean(loadingSubRegions[selectedCountry.id] || regionErrors[selectedCountry.id] ||
+      subRegionsByCountry[selectedCountry.id]?.length);
     const countryStatus = places[selectedCountry.id]?.status || 'NONE';
     const isCountryLived = Boolean(places[selectedCountry.id]?.lived);
     const countryPeriods = places[selectedCountry.id]?.periods || [];
@@ -259,11 +261,11 @@ export function ListDetailPanel({
           </div>
 
           {/* Sub-regions management container */}
-          {hasSubRegions ? (
+          {hasSubRegions && (
             <div className="survey-detail-panel__regions flex-1 min-h-0 flex flex-col gap-2 overflow-hidden bg-base-200/10 border border-base-300/35 rounded-lg p-2.5">
               <div className="flex items-center justify-between shrink-0">
                 <span className="text-[10px] uppercase font-bold text-base-content/40 tracking-wider">
-                  Sub-regions Explorer
+                  Regions
                 </span>
 
                 {loadingSubRegions[selectedCountry.id] && (
@@ -272,9 +274,17 @@ export function ListDetailPanel({
               </div>
 
               {loadingSubRegions[selectedCountry.id] ? (
-                <div className="flex-1 flex flex-col items-center justify-center gap-2 text-xs text-base-content/40">
-                  <Loader2 size={18} className="animate-spin text-primary" />
-                  <span>Loading region layout...</span>
+                <div className="survey-detail-panel__region-feedback" role="status" aria-live="polite">
+                  <Loader2 size={18} className="animate-spin" aria-hidden="true" />
+                  <span>Loading regions…</span>
+                  <span>You can mark this country while its regions load.</span>
+                </div>
+              ) : regionErrors[selectedCountry.id] ? (
+                <div className="survey-detail-panel__region-feedback" role="alert">
+                  <span>Regions could not be loaded.</span>
+                  <button type="button" className="survey-detail-panel__retry" onClick={() => retrySubRegions(selectedCountry.id)}>
+                    Try again
+                  </button>
                 </div>
               ) : (
                 <>
@@ -452,11 +462,6 @@ export function ListDetailPanel({
                   </div>
                 </>
               )}
-            </div>
-          ) : (
-            <div className="card bg-base-200/20 border border-base-300/40 p-4 rounded-xl flex-1 flex flex-col items-center justify-center text-center text-xs text-base-content/40 select-none">
-              <Layers size={22} className="opacity-30 mb-1" />
-              <span>Offline country mapping matches continent levels. No maps or sub-regions available for regional tracking.</span>
             </div>
           )}
 

@@ -554,16 +554,22 @@ main { background: var(--survey-ground); }
 .survey-list__toolbar { display: flex; flex-direction: column; gap: 18px; padding: 0 0 14px; background: transparent; border: 0; border-bottom: 1px solid var(--survey-line); box-shadow: none; }
 .survey-list__heading { display: flex; justify-content: space-between; align-items: end; gap: 16px; }
 .survey-list__heading p { margin: 4px 0 0; color: var(--survey-muted); font-size: .87rem; }
-.survey-list__controls { display: flex; align-items: center; gap: 10px; width: 100%; }
+.survey-list__controls { display: flex; width: 100%; }
 .survey-list__search { position: relative; flex: 1 1 420px; max-width: 560px; min-width: 0; }
 .survey-list__search-clear { position: absolute; right: 10px; top: 50%; display: grid; place-items: center; width: 24px; height: 24px; transform: translateY(-50%); color: var(--survey-muted); }
 .survey-list__search-clear:hover { color: var(--survey-ink); }
 .survey-list__toolbar .input { height: 43px; font-size: .85rem; }
-.survey-list__subregions-toggle { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 11px; color: var(--survey-muted); font-size: .77rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
-.survey-list__subregions-toggle:hover { color: var(--survey-ink); }
-.survey-list__toolbar .list-sort-btn { height: 42px; padding: 0 13px; opacity: 1; border-radius: 7px; background: var(--survey-surface); border-color: var(--survey-line); color: var(--survey-ink); font-size: .77rem; }
-.survey-list__filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px 24px; }
-.survey-list__filter-group { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.survey-list__results-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 24px; }
+.survey-list__results-toolbar .survey-list__filter-summary { flex: 0 1 auto; min-width: 0; }
+.survey-list__sort { display: flex; flex: none; align-items: center; gap: 8px; }
+.survey-list__sort .survey-list__filter-label { font-size: .74rem; font-weight: 500; letter-spacing: normal; text-transform: none; }
+.survey-list__sort select { min-height: 34px; max-width: 100%; padding: 0 8px; border: 1px solid var(--survey-line); border-radius: 6px; background: var(--survey-surface); color: var(--survey-ink); font: inherit; font-size: .8rem; cursor: pointer; }
+.survey-list__sort select:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
+.survey-list__sort select:hover { border-color: var(--accent-primary); }
+.survey-list__toolbar .survey-list__search-input { padding-right: 40px; }
+.survey-list__search-note { margin: -8px 0; color: var(--survey-muted); font-size: .74rem; }
+.survey-list__filters { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.survey-list__filter-group { display: grid; grid-template-columns: 90px minmax(0, 1fr); align-items: center; gap: 12px; min-width: 0; }
 .survey-list__filter-label { color: var(--survey-muted); font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .list-continent-chips, .list-status-pills { justify-content: flex-start; flex-wrap: wrap; gap: 7px; }
 .list-continent-chip, .list-status-pill, [data-theme="light"] .list-continent-chip, [data-theme="light"] .list-status-pill { min-height: 34px; padding: 5px 12px; opacity: 1; border-color: var(--survey-line); border-radius: 6px; background: var(--survey-surface); color: var(--survey-muted); font-size: .74rem; font-weight: 600; white-space: nowrap; }
@@ -608,10 +614,12 @@ main { background: var(--survey-ground); }
 .survey-list .list-country-card--visited, .survey-list .list-country-card--wishlist, .survey-list .list-country-card--revisit, .survey-list .list-country-card--avoid { background: color-mix(in srgb, var(--row-color) 5%, transparent); }
 .list-country-card__main { min-height: 65px; padding: 9px 11px; gap: 12px; flex: 1; }
 .list-country-card__flag, .list-country-card__flag-placeholder { width: 34px; height: 23px; border-radius: 2px; }
+.survey-list__country-details { align-self: flex-start; max-width: 100%; padding: 0; border: 0; border-radius: 2px; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.survey-list__country-details:hover { text-decoration: underline; text-underline-offset: 3px; }
 .list-country-card__name { color: var(--survey-ink); font-size: .88rem; font-weight: 600; line-height: 1.35; }
 .list-country-card__meta { font-family: 'DM Sans', sans-serif; color: var(--survey-muted); opacity: 1; font-size: .66rem; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .list-country-card__status-badge { color: var(--row-color); background: color-mix(in srgb, var(--row-color) 11%, var(--survey-surface)); border: 1px solid color-mix(in srgb, var(--row-color) 36%, var(--survey-line)); border-radius: 5px; padding: 5px 8px; font-size: .7rem; font-weight: 700; }
-.list-country-card__actions, [data-theme="light"] .list-country-card__actions { flex: none; min-width: 220px; justify-content: flex-end; padding: 0 8px; border: 0; }
+.list-country-card__actions, [data-theme="light"] .list-country-card__actions { flex: none; min-width: 0; justify-content: flex-end; padding: 0 8px; border: 0; }
 .list-country-card__action-btn, [data-theme="light"] .list-country-card__action-btn { width: 36px; height: 36px; opacity: 1; border-radius: 5px; border-color: transparent; background: transparent; color: var(--survey-muted); }
 .list-country-card__action-btn:hover { transform: none; background: var(--survey-surface); }
 .list-country-card__action-btn--visited { --action-color: var(--accent-visited); }
@@ -619,15 +627,41 @@ main { background: var(--survey-ground); }
 .list-country-card__action-btn--revisit { --action-color: var(--accent-revisit); }
 .list-country-card__action-btn--avoid { --action-color: var(--accent-avoid); }
 .survey-list .list-country-card__action-btn--active { box-shadow: none; color: var(--action-color); background: color-mix(in srgb, var(--action-color) 13%, var(--survey-surface)); border-color: color-mix(in srgb, var(--action-color) 40%, var(--survey-line)); }
-.list-country-card__subregion-badge { min-height: 32px; border: 0; background: transparent; color: var(--accent-primary); font-size: .69rem; font-weight: 600; }
+.survey-list .list-country-card--has-matches { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.directory-matches { grid-column: 1 / -1; min-width: 0; margin: 0 11px 12px 57px; color: var(--survey-ink); cursor: default; }
+.directory-matches__list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--survey-soft-line); }
+.directory-matches__item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 9px 0; }
+.directory-matches__item + .directory-matches__item { border-top: 1px solid var(--survey-soft-line); }
+.directory-matches__item > svg { flex: none; color: var(--survey-muted); }
+.directory-matches__text { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; min-width: 0; flex: 1; }
+.directory-matches__name { color: var(--survey-ink); font-size: .8rem; font-weight: 600; overflow-wrap: anywhere; }
+.directory-matches__context { color: var(--survey-muted); font-size: .73rem; overflow-wrap: anywhere; }
+.directory-matches__type { flex: none; color: var(--survey-muted); font-size: .7rem; }
+.directory-matches__expand { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 5px 0; border: 0; border-radius: 2px; background: transparent; color: var(--accent-primary); font: inherit; font-size: .75rem; font-weight: 600; cursor: pointer; }
+.directory-matches__expand:hover { text-decoration: underline; text-underline-offset: 3px; }
+.directory-matches__expand:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+@media (max-width: 768px) {
+  .survey-list .list-country-card--has-matches { grid-template-columns: minmax(0, 1fr); }
+  .survey-list .list-country-card--has-matches > .list-country-card__actions { grid-row: 2; }
+  .directory-matches { margin: 0 11px 4px; }
+  .directory-matches__text { flex-direction: column; align-items: flex-start; gap: 2px; }
+}
 .survey-list__sidebar { width: min(30%, 360px); }
 .survey-list__sidebar > .glass-panel { padding: 19px; border-radius: 7px; background: var(--survey-surface); }
 .survey-detail-panel { min-width: 0; }
 .survey-detail-panel__body { min-width: 0; }
+.survey-detail-panel__hint { display: flex; flex: none; flex-direction: column; align-items: center; gap: 8px; margin-top: auto; padding: 16px 12px; border-top: 1px solid var(--survey-soft-line); color: var(--survey-muted); text-align: center; }
+.survey-detail-panel__hint > svg { flex: none; }
+.survey-detail-panel__hint > p { margin: 0; font-size: .75rem; line-height: 1.6; font-weight: 500; }
 .survey-detail-panel__status { border-color: var(--survey-line); background: var(--survey-surface); }
 .survey-detail-panel__status > span { color: var(--survey-muted); font-size: .64rem; letter-spacing: .07em; }
 .survey-detail-panel__status > .grid { gap: 5px; margin-top: 2px; }
 .survey-detail-panel__status-btn { min-height: 30px; height: 30px; padding: 0 8px; border-radius: 5px; background: transparent; font-size: .7rem; justify-content: center; }
+.survey-detail-panel__region-feedback { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 20px 12px; text-align: center; color: var(--survey-muted); font-size: .8rem; }
+.survey-detail-panel__region-feedback svg { color: var(--accent-primary); }
+.survey-detail-panel__retry { padding: 8px 14px; border: 1px solid var(--survey-line); border-radius: 6px; background: var(--survey-surface); color: var(--accent-primary); font: inherit; cursor: pointer; }
+.survey-detail-panel__retry:hover { background: var(--survey-active); }
+.survey-detail-panel__retry:focus-visible, .survey-list__country-details:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 2px; }
 .survey-detail-panel__regions { min-width: 0; border-color: var(--survey-line); background: color-mix(in srgb, var(--survey-surface) 55%, transparent); }
 .survey-detail-panel__regions > div:first-child > span { color: var(--survey-muted); font-size: .64rem; letter-spacing: .07em; }
 .survey-detail-panel__search .input { height: 34px; min-height: 34px; border: 1px solid var(--survey-line); border-radius: 5px; background: var(--survey-ground); color: var(--survey-ink); font-size: .75rem; box-shadow: none; }
@@ -730,13 +764,16 @@ main { background: var(--survey-ground); }
   .survey-list__heading { align-items: start; }
   .survey-list__heading p { max-width: 34ch; font-size: .74rem; line-height: 1.35; }
   .survey-list__toolbar { gap: 10px; padding-bottom: 9px; }
-  .survey-list__controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; }
+  .survey-list__controls { display: flex; }
   .survey-list__search { grid-column: 1 / -1; max-width: none; }
-  .survey-list__subregions-toggle { min-height: 34px; padding: 0; }
+  .survey-list__results-toolbar { gap: 8px; }
+  .survey-list__results-toolbar .survey-list__filter-summary { flex-basis: 100%; }
+  .survey-list__sort { gap: 8px; }
+  .survey-list__sort select { min-height: 36px; font-size: .74rem; }
+  .survey-list__search-note { margin: 0; font-size: .7rem; }
   .survey-list__toolbar .input { height: 39px; }
-  .survey-list__toolbar .list-sort-btn { height: 34px; padding: 0 10px; }
   .survey-list__filters { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .survey-list__filter-group { gap: 4px; }
+  .survey-list__filter-group { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .survey-list__filter-label { line-height: 1.1; }
   .survey-list .list-continent-chips,
   .survey-list .list-status-pills {
@@ -769,7 +806,7 @@ main { background: var(--survey-ground); }
   .survey-list__country-grid { grid-template-columns: 1fr; }
   .list-country-card { flex-wrap: wrap; min-height: 62px; }
   .list-country-card__main { min-height: 58px; }
-  .list-country-card__actions { width: 100%; min-height: 38px; padding: 0 6px 5px; justify-content: space-between; }
+  .list-country-card__actions { width: 100%; min-height: 38px; padding: 0 6px 5px; justify-content: flex-end; }
   .list-country-card__action-btn { width: 39px; height: 39px; }
   .survey-analytics .glass-panel { padding: 17px; }
   .survey-analytics .lg\:col-span-2 h3 { max-width: 235px; align-items: flex-start; font-size: 1.6rem; line-height: 1.06; }

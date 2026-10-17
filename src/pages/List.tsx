@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useDeferredValue, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useDeferredValue, useCallback, useSyncExternalStore } from 'react';
 import { COUNTRIES } from '../data/countries';
 import type { Country } from '../data/countries';
 import { useStore } from '../store/useStore';
@@ -12,18 +12,18 @@ import {
   Ban, 
   RotateCcw, 
   X, 
-  Map, 
-  ArrowUpAZ,
-  ArrowDownAZ,
-  ListOrdered,
   Home
 } from 'lucide-react';
-import { fetchSubRegions, hasDrilldownSupport } from '../utils/topojsonCache';
 import type { TopoRegion } from '../utils/topojsonCache';
 import { ListDetailPanel } from '../components/list/ListDetailPanel';
+import { DirectorySearchMatches } from '../components/list/DirectorySearchMatches';
+import type { DirectoryPlaceMatch } from '../components/list/DirectorySearchMatches';
 import { preloadPlaceFlags } from '../utils/flagUtils';
-import { fuzzyMatch, matchCountry } from '../utils/searchUtils';
-import { loadSubRegionSearchIndex } from '../utils/subRegionSearchIndex';
+import { searchMapPlaces } from '../utils/placeSearch';
+import { getPlaceBucketKey, loadWorldPlaceBucket } from '../utils/worldPlaceIndex';
+import type { WorldPlace } from '../utils/worldPlaceIndex';
+import { loadCountryRegionList, loadWorldRegionIndex } from '../utils/worldRegionIndex';
+import type { WorldRegion } from '../utils/worldRegionIndex';
 
 const CONTINENTS: { name: string; shortName: string }[] = [
   { name: 'Africa', shortName: 'Africa' },
@@ -66,15 +66,23 @@ const STATUS_GROUP_LABELS: Record<string, string> = {
   NONE: 'Unselected',
 };
 
+const desktopQuery = window.matchMedia('(min-width: 1024px)');
+const subscribeDesktop = (onChange: () => void): (() => void) => {
+  desktopQuery.addEventListener('change', onChange);
+  return () => desktopQuery.removeEventListener('change', onChange);
+};
+const getDesktopSnapshot = (): boolean => desktopQuery.matches;
+
 const List: React.FC = () => {
   const { places, setCountryStatus, livedTrackingEnabled } = useStore();
+  const isDesktop = useSyncExternalStore(subscribeDesktop, getDesktopSnapshot);
   
   // Search & Filters State
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
-  const [searchSubRegions, setSearchSubRegions] = useState(false);
-  const [isRegionIndexLoading, setIsRegionIndexLoading] = useState(false);
-  const [isRegionIndexReady, setIsRegionIndexReady] = useState(false);
+  const [loadedBucket, setLoadedBucket] = useState<{ key: string; places: WorldPlace[]; error: boolean } | null>(null);
+  const [worldRegions, setWorldRegions] = useState<WorldRegion[]>([]);
+  const bucketKey = getPlaceBucketKey(deferredSearch);
   const [filterMode, setFilterMode] = useState<StatusFilter>('ALL');
   const [sortMode, setSortMode] = useState<SortMode>('A-Z');
   const [continentFilter, setContinentFilter] = useState<Set<string>>(new Set());
@@ -85,7 +93,14 @@ const List: React.FC = () => {
   const [subRegionSearch, setSubRegionSearch] = useState('');
   const [subRegionFilter, setSubRegionFilter] = useState<'ALL' | 'VISITED' | 'WISHLIST' | 'REVISIT' | 'AVOID' | 'UNSELECTED'>('ALL');
   const [subRegionsByCountry, setSubRegionsByCountry] = useState<Record<string, TopoRegion[]>>({});
-  const [loadingSubRegions, setLoadingSubRegions] = useState<Record<string, boolean>>({});
+  const [regionErrors, setRegionErrors] = useState<Record<string, boolean>>({});
+  const selectedRegions = selectedCountryId ? subRegionsByCountry[selectedCountryId] : undefined;
+  const selectedRegionError = Boolean(selectedCountryId && regionErrors[selectedCountryId]);
+  const loadingSubRegions: Record<string, boolean> = selectedCountryId
+    ? { [selectedCountryId]: !selectedRegions && !selectedRegionError } : {};
+  const retrySubRegions = (id: string): void => {
+    setRegionErrors(current => ({ ...current, [id]: false }));
+  };
 
   const selectCountry = useCallback((id: string | null) => {
     setSelectedCountryId(id);
@@ -93,43 +108,48 @@ const List: React.FC = () => {
     setSubRegionFilter('ALL');
   }, []);
 
-  // Fetch subregions helper
-  const loadSubRegions = useCallback(async (id: string) => {
-    if (subRegionsByCountry[id] || loadingSubRegions[id]) return;
-    setLoadingSubRegions(prev => ({ ...prev, [id]: true }));
-    const regions = await fetchSubRegions(id);
-    setSubRegionsByCountry(prev => ({ ...prev, [id]: regions }));
-    setLoadingSubRegions(prev => ({ ...prev, [id]: false }));
-  }, [subRegionsByCountry, loadingSubRegions]);
-
-  // Region search is optional: do not load global subdivisions for a blank query.
+  // Reuse map search indexes without fetching global subdivision geometry.
   useEffect(() => {
-    if (!searchSubRegions || !deferredSearch.trim() || isRegionIndexReady) return;
+    if (!bucketKey) return;
     let active = true;
-    Promise.resolve().then(() => {
-      if (active) setIsRegionIndexLoading(true);
-      return loadSubRegionSearchIndex();
-    }).then((index) => {
-      if (active) {
-        setSubRegionsByCountry((current) => ({ ...current, ...index }));
-        setIsRegionIndexReady(true);
-      }
-    }).catch((error: unknown) => {
-      console.warn('Could not build sub-region search index', error);
-    }).finally(() => {
-      if (active) setIsRegionIndexLoading(false);
-    });
+    loadWorldPlaceBucket(bucketKey)
+      .then((places) => { if (active) setLoadedBucket({ key: bucketKey, places, error: false }); })
+      .catch(() => { if (active) setLoadedBucket({ key: bucketKey, places: [], error: true }); });
+    loadWorldRegionIndex().then((regions) => {
+      if (active) setWorldRegions(regions);
+    }).catch(() => {});
     return () => { active = false; };
-  }, [searchSubRegions, deferredSearch, isRegionIndexReady]);
+  }, [bucketKey]);
 
-  // Trigger sub-regions load when a country with sub-regions is selected
-  useEffect(() => {
-    if (selectedCountryId && hasDrilldownSupport(selectedCountryId)) {
-      Promise.resolve().then(async () => {
-        await loadSubRegions(selectedCountryId);
-      });
+  const searchMatches = useMemo(() => {
+    const matches = new Map<string, DirectoryPlaceMatch[]>();
+    for (const result of searchMapPlaces(deferredSearch, null, [],
+      loadedBucket?.key === bucketKey ? loadedBucket.places : [], worldRegions, Infinity)) {
+      const countryId = result.kind === 'country' ? result.id : result.countryId;
+      const countryMatches = matches.get(countryId) ?? [];
+      if (result.kind !== 'country' && !countryMatches.some(match => match.id === result.id)) {
+        countryMatches.push(result);
+      }
+      matches.set(countryId, countryMatches);
     }
-  }, [selectedCountryId, loadSubRegions, subRegionsByCountry]);
+    return matches;
+  }, [deferredSearch, bucketKey, loadedBucket, worldRegions]);
+  const placeIndexLoading = Boolean(bucketKey && loadedBucket?.key !== bucketKey);
+  const placeIndexError = Boolean(bucketKey && loadedBucket?.key === bucketKey && loadedBucket.error);
+
+  // Commit the selected country and loading state before starting the lazy data import.
+  useEffect(() => {
+    if (!selectedCountryId || selectedRegions || selectedRegionError) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      loadCountryRegionList(selectedCountryId).then((regions) => {
+        if (active) setSubRegionsByCountry(current => ({ ...current, [selectedCountryId]: regions }));
+      }).catch(() => {
+        if (active) setRegionErrors(current => ({ ...current, [selectedCountryId]: true }));
+      });
+    }, 0);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [selectedCountryId, selectedRegions, selectedRegionError]);
 
   useEffect(() => {
     if (!selectedCountryId) return;
@@ -198,15 +218,6 @@ const List: React.FC = () => {
     });
   };
 
-  // Cycle sort mode
-  const cycleSortMode = () => {
-    setSortMode(prev => {
-      if (prev === 'A-Z') return 'Z-A';
-      if (prev === 'Z-A') return 'STATUS';
-      return 'A-Z';
-    });
-  };
-
   // Overall Statistics
   const stats = useMemo(() => {
     const total = COUNTRIES.length;
@@ -267,14 +278,7 @@ const List: React.FC = () => {
       const status = places[c.id]?.status || 'NONE';
       const isLived = Boolean(places[c.id]?.lived);
       const searchVal = deferredSearch.trim();
-      let matchesSearch = matchCountry(c.name, c.id, c.cca2, searchVal);
-      
-      if (!matchesSearch && searchVal.length > 0 && searchSubRegions) {
-        const states = subRegionsByCountry[c.id] || [];
-        if (states.some(s => fuzzyMatch(s.name, searchVal))) {
-          matchesSearch = true;
-        }
-      }
+      const matchesSearch = !searchVal || searchMatches.has(c.id);
 
       const matchesFilter = 
         filterMode === 'ALL' ? true :
@@ -286,7 +290,7 @@ const List: React.FC = () => {
         
       return matchesSearch && matchesFilter && matchesContinent;
     });
-  }, [places, deferredSearch, filterMode, searchSubRegions, subRegionsByCountry, continentFilter]);
+  }, [places, deferredSearch, filterMode, searchMatches, continentFilter]);
 
   // Sort countries
   const sortedCountries = useMemo(() => {
@@ -350,23 +354,6 @@ const List: React.FC = () => {
     }));
   };
 
-  // Count visited subregions dynamically
-  const getSubregionsProgressString = useCallback((countryId: string) => {
-    const visited = Object.keys(places).filter(k => k.startsWith(`${countryId}-`) && (places[k]?.status === 'VISITED' || places[k]?.status === 'REVISIT')).length;
-    const regions = subRegionsByCountry[countryId];
-    if (regions && regions.length > 0) {
-      return `${visited}/${regions.length}`;
-    }
-    return visited > 0 ? `${visited}` : 'Map';
-  }, [places, subRegionsByCountry]);
-
-  // Sort mode icon and label
-  const sortModeDisplay = {
-    'A-Z': { icon: <ArrowUpAZ size={13} />, label: 'A → Z' },
-    'Z-A': { icon: <ArrowDownAZ size={13} />, label: 'Z → A' },
-    'STATUS': { icon: <ListOrdered size={13} />, label: 'Status' },
-  };
-
   // Render detail panel (shared between desktop sidebar and mobile bottom sheet)
   const renderDetailPanel = () => (
     <ListDetailPanel
@@ -375,6 +362,8 @@ const List: React.FC = () => {
       places={places}
       subRegionsByCountry={subRegionsByCountry}
       loadingSubRegions={loadingSubRegions}
+      regionErrors={regionErrors}
+      retrySubRegions={retrySubRegions}
       subRegionSearch={subRegionSearch}
       setSubRegionSearch={setSubRegionSearch}
       subRegionFilter={subRegionFilter}
@@ -410,9 +399,9 @@ const List: React.FC = () => {
             <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-base-content/40" />
             <input 
               type="text" 
-              className="input input-bordered input-sm !pl-8 w-full text-xs" 
-              placeholder="Search countries..." 
-              aria-label="Search countries"
+              className="input input-bordered input-sm !pl-8 w-full text-xs survey-list__search-input"
+              placeholder="Search countries, regions or cities…"
+              aria-label="Search countries, regions or cities"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -426,26 +415,6 @@ const List: React.FC = () => {
               </button>
             )}
           </div>
-          
-          <label className="survey-list__subregions-toggle">
-            <input 
-              type="checkbox" 
-              className="survey-checkbox"
-              checked={searchSubRegions} 
-              onChange={(e) => setSearchSubRegions(e.target.checked)} 
-            />
-            <span>Sub-regions</span>
-          </label>
-
-          <button 
-            className="list-sort-btn"
-            onClick={cycleSortMode}
-            title={`Sort: ${sortMode}`}
-            aria-label={`Sort by ${sortModeDisplay[sortMode].label}. Change sort order`}
-          >
-            {sortModeDisplay[sortMode].icon}
-            <span>{sortModeDisplay[sortMode].label}</span>
-          </button>
         </div>
 
         <div className="survey-list__filters">
@@ -491,9 +460,18 @@ const List: React.FC = () => {
         </div>
         </div>
 
-        {/* Summary line */}
+        {bucketKey && (
+          <p className="survey-list__search-note" role="status">
+            {placeIndexLoading ? 'Searching regions and cities…' : placeIndexError
+              ? 'City search is unavailable. Country and bundled region results are still shown.'
+              : 'Matching regions, cities and places are grouped by country.'}
+          </p>
+        )}
+
+        {/* Result count and ordering share one toolbar above the directory. */}
+        <div className="survey-list__results-toolbar">
         <div className={`survey-list__filter-summary${hasActiveFilters ? ' survey-list__filter-summary--active' : ''}`} aria-live="polite">
-          <span className="survey-list__filter-count">{isRegionIndexLoading && searchSubRegions && deferredSearch.trim() ? 'Indexing sub-regions…' : `Showing ${filteredCountries.length} of ${COUNTRIES.length} countries`}</span>
+          <span className="survey-list__filter-count">{`Showing ${filteredCountries.length} of ${COUNTRIES.length} countries`}</span>
           {hasActiveFilters && (
             <>
               <span className="survey-list__filter-description">Filtered by <strong>{activeFilterLabels.join(' · ')}</strong></span>
@@ -502,6 +480,15 @@ const List: React.FC = () => {
               </button>
             </>
           )}
+        </div>
+          <label className="survey-list__sort">
+            <span className="survey-list__filter-label">Sort by</span>
+            <select value={sortMode} onChange={(event) => setSortMode(event.target.value as SortMode)}>
+              <option value="A-Z">Country name: A–Z</option>
+              <option value="Z-A">Country name: Z–A</option>
+              <option value="STATUS">Status, then country name</option>
+            </select>
+          </label>
         </div>
       </div>
 
@@ -534,15 +521,15 @@ const List: React.FC = () => {
                       {countriesInGroup.map(country => {
                         const status = places[country.id]?.status || 'NONE';
                         const isSelected = selectedCountryId === country.id;
-                        const hasDrill = hasDrilldownSupport(country.id);
                         const badge = BADGE_CONFIG[status];
+                        const matchedPlaces = searchMatches.get(country.id) ?? [];
                         const isLived = livedTrackingEnabled && Boolean(places[country.id]?.lived);
 
                         return (
                           <div 
                             key={country.id} 
                             onClick={() => selectCountry(country.id)}
-                            className={`list-country-card list-country-card--${status.toLowerCase()}${isSelected ? ' list-country-card--selected' : ''}`}
+                            className={`list-country-card list-country-card--${status.toLowerCase()}${isSelected ? ' list-country-card--selected' : ''}${matchedPlaces.length ? ' list-country-card--has-matches' : ''}`}
                           >
                             {/* Main row: Flag + Name + Status badge */}
                             <div className="list-country-card__main">
@@ -550,8 +537,18 @@ const List: React.FC = () => {
                                 <img src={country.flag} alt="" loading="lazy" decoding="async" className="flag-image--shape list-country-card__flag" />
                               )}
                               <div className="list-country-card__info">
-                                <span className="list-country-card__name" title={country.name}>{country.name}</span>
+                                <button
+                                  type="button"
+                                  className="list-country-card__name survey-list__country-details"
+                                  title={country.name}
+                                  aria-label={`View ${country.name} details`}
+                                  aria-expanded={isSelected}
+                                  onClick={(event) => { event.stopPropagation(); selectCountry(country.id); }}
+                                >
+                                  {country.name}
+                                </button>
                                 <span className="list-country-card__meta">{country.id} • {country.continent}</span>
+
                               </div>
                               <div className="flex items-center gap-1.5">
                                 {isLived && (
@@ -569,24 +566,8 @@ const List: React.FC = () => {
                               </div>
                             </div>
 
-                            {/* Bottom row: Sub-region badge + Action buttons */}
+                            {/* Direct country status actions */}
                             <div className="list-country-card__actions" onClick={e => e.stopPropagation()}>
-                              {hasDrill ? (
-                                <div 
-                                  className="list-country-card__subregion-badge"
-                                  title="Click to view sub-regions"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    selectCountry(country.id);
-                                  }}
-                                >
-                                  <Map size={10} />
-                                  <span>{getSubregionsProgressString(country.id)}</span>
-                                </div>
-                              ) : (
-                                <div className="flex-1" />
-                              )}
-                              
                               <div className="flex gap-1 shrink-0">
                                 <button 
                                   onClick={(e) => {
@@ -630,6 +611,9 @@ const List: React.FC = () => {
                                 </button>
                               </div>
                             </div>
+                            {matchedPlaces.length > 0 && (
+                              <DirectorySearchMatches key={`${country.id}:${deferredSearch}`} matches={matchedPlaces} countryName={country.name} />
+                            )}
                           </div>
                         );
                       })}
@@ -644,14 +628,14 @@ const List: React.FC = () => {
         {/* Right Side: Desktop Sidebar Details Card */}
         <div className="survey-list__sidebar hidden lg:flex lg:w-96 shrink-0 h-full overflow-hidden flex-col">
           <div className="glass-panel border border-base-300/50 p-4 rounded-2xl h-full flex flex-col overflow-hidden bg-base-200/10">
-            {renderDetailPanel()}
+            {isDesktop && renderDetailPanel()}
           </div>
         </div>
 
       </div>
 
       {/* Mobile Details Drawer overlay modal */}
-      {selectedCountry && (
+      {selectedCountry && !isDesktop && (
         <div 
           className="fixed inset-0 lg:hidden bg-black/60 backdrop-blur-sm z-50 transition-opacity flex items-end justify-center animate-fadeIn"
           onClick={() => selectCountry(null)}

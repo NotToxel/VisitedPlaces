@@ -4,6 +4,12 @@ import type { WorldPlace } from './worldPlaceIndex';
 import regionRows from '../data/regionSearchIndex.json';
 
 describe('map place search', () => {
+  it('can return every directory match while keeping map suggestions limited', () => {
+    const all = searchMapPlaces('a', null, [], [], [], Infinity);
+    expect(all.length).toBeGreaterThan(5);
+    expect(searchMapPlaces('a', null, [])).toEqual(all.slice(0, 5));
+  });
+
   const spanishRegions = [
     { id: 'ESP-TF', name: 'Santa Cruz de Tenerife (Canary Islands)' },
     { id: 'ESP-ES-PM', name: 'Baleares' },

@@ -48,7 +48,7 @@ function localityMatchesRank(place: WorldPlace, query: string): number {
 
 export function searchMapPlaces(
   queryText: string, countryId: string | null, regions: TopoRegion[], worldPlaces: WorldPlace[] = [],
-  worldRegions: WorldRegion[] = []
+  worldRegions: WorldRegion[] = [], limit: number = MAX_RESULTS
 ): SearchResult[] {
   const query = normalizeString(queryText).trim();
   if (!query) return [];
@@ -99,7 +99,7 @@ export function searchMapPlaces(
     return [...relevantCountries.map((match) => ({ ...match, population: Infinity })),
       ...regionMatches, ...placeMatches.map((match) => ({ ...match, population: Infinity })), ...distinctLocalities]
       .sort((a, b) => a.rank - b.rank || b.population - a.population || a.result.name.localeCompare(b.result.name))
-      .slice(0, MAX_RESULTS)
+      .slice(0, limit)
       .map(({ result }) => result);
   }
 
@@ -149,5 +149,5 @@ export function searchMapPlaces(
 
   return [...matches.map((match) => ({ ...match, population: Infinity })), ...localities]
     .sort((a, b) => a.rank - b.rank || b.population - a.population || a.result.name.localeCompare(b.result.name))
-    .slice(0, MAX_RESULTS).map(({ result }) => result);
+    .slice(0, limit).map(({ result }) => result);
 }
