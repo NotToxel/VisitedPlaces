@@ -37,15 +37,77 @@ export interface UserPlacesMap {
   [countryCode: string]: CountryData;
 }
 
+function updateRegionStatus(updatedPlaces: UserPlacesMap, countryCode: string, regionCode: string, status: PlaceStatus): void {
+  const country = updatedPlaces[countryCode] || { status: 'NONE', regions: {} };
+  const regions = { ...country.regions };
+
+  if (status === 'NONE') {
+    delete regions[regionCode];
+    if (updatedPlaces[regionCode]) {
+      if (updatedPlaces[regionCode].lived || updatedPlaces[regionCode].periods?.length) {
+        updatedPlaces[regionCode] = { ...updatedPlaces[regionCode], status: 'NONE' };
+      } else {
+        delete updatedPlaces[regionCode];
+      }
+    }
+  } else {
+    regions[regionCode] = status;
+    // Sync schema: set flat key too
+    const existingFlat = updatedPlaces[regionCode] || { regions: {} };
+    updatedPlaces[regionCode] = {
+      ...existingFlat,
+      status,
+      regions: existingFlat.regions || {}
+    };
+  }
+
+  let parentStatus = country.status;
+  if (status === 'VISITED') {
+    parentStatus = 'VISITED';
+  } else if (status === 'WISHLIST' && parentStatus !== 'VISITED') {
+    parentStatus = 'WISHLIST';
+  } else if (status === 'AVOID' && parentStatus === 'NONE') {
+    parentStatus = 'AVOID';
+  } else if (status === 'REVISIT' && parentStatus !== 'VISITED') {
+    parentStatus = 'REVISIT';
+  }
+
+  updatedPlaces[countryCode] = {
+    ...country,
+    status: parentStatus,
+    regions
+  };
+
+  // Cleanup if empty
+  if (
+    updatedPlaces[countryCode].status === 'NONE' &&
+    !updatedPlaces[countryCode].lived &&
+    Object.keys(regions).length === 0 &&
+    (!updatedPlaces[countryCode].livedRegions || Object.keys(updatedPlaces[countryCode].livedRegions!).length === 0) &&
+    !updatedPlaces[countryCode].periods?.length &&
+    !Object.keys(updatedPlaces[countryCode].regionPeriods ?? {}).length
+  ) {
+    delete updatedPlaces[countryCode];
+  }
+}
+
+function hasStatusMarks(places: UserPlacesMap): boolean {
+  return Object.values(places).some((place) =>
+    place.status !== 'NONE' || Object.values(place.regions).some((status) => status !== 'NONE')
+  );
+}
+
 export interface AppState {
   // Current user's places
   places: UserPlacesMap;
   theme: 'dark' | 'light';
   livedTrackingEnabled: boolean;
+  hasMarkedPlace: boolean;
   
   // Actions
   setCountryStatus: (countryCode: string, status: PlaceStatus) => void;
   setRegionStatus: (countryCode: string, regionCode: string, status: PlaceStatus) => void;
+  setRegionStatuses: (countryCode: string, regionCodes: readonly string[], status: PlaceStatus) => () => boolean;
   setCountryLived: (countryCode: string, lived: boolean) => void;
   setRegionLived: (countryCode: string, regionCode: string, lived: boolean) => void;
   setCountryPeriods: (countryCode: string, periods: ResidencyPeriod[]) => void;
@@ -59,10 +121,11 @@ export interface AppState {
 
 export const useStore = create<AppState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       places: {},
       theme: 'light',
       livedTrackingEnabled: false,
+      hasMarkedPlace: false,
 
       toggleTheme: () => set((state) => ({ theme: state.theme === 'dark' ? 'light' : 'dark' })),
       setLivedTrackingEnabled: (enabled) => set({ livedTrackingEnabled: enabled }),
@@ -72,7 +135,8 @@ export const useStore = create<AppState>()(
         
         if (status === 'NONE') {
           const current = updatedPlaces[countryCode];
-          if (current?.lived || (current?.periods && current.periods.length > 0)) {
+          if (current && (current.lived || current.periods?.length || Object.keys(current.regions ?? {}).length ||
+            Object.keys(current.livedRegions ?? {}).length || Object.keys(current.regionPeriods ?? {}).length)) {
             // Keep place record if lived data exists
             updatedPlaces[countryCode] = {
               ...current,
@@ -141,64 +205,35 @@ export const useStore = create<AppState>()(
           }
         }
         
-        return { places: updatedPlaces };
+        return { places: updatedPlaces, hasMarkedPlace: state.hasMarkedPlace || status !== 'NONE' };
       }),
 
       setRegionStatus: (countryCode, regionCode, status) => set((state) => {
-        const updatedPlaces = { ...state.places };
-        
-        const country = updatedPlaces[countryCode] || { status: 'NONE', regions: {} };
-        const regions = { ...country.regions };
-        
-        if (status === 'NONE') {
-          delete regions[regionCode];
-          if (updatedPlaces[regionCode]) {
-            if (updatedPlaces[regionCode].lived) {
-              updatedPlaces[regionCode] = { ...updatedPlaces[regionCode], status: 'NONE' };
-            } else {
-              delete updatedPlaces[regionCode];
-            }
-          }
-        } else {
-          regions[regionCode] = status;
-          // Sync schema: set flat key too
-          const existingFlat = updatedPlaces[regionCode] || { regions: {} };
-          updatedPlaces[regionCode] = {
-            ...existingFlat,
-            status,
-            regions: existingFlat.regions || {}
-          };
-        }
-        
-        let parentStatus = country.status;
-        if (status === 'VISITED') {
-          parentStatus = 'VISITED';
-        } else if (status === 'WISHLIST' && parentStatus !== 'VISITED') {
-          parentStatus = 'WISHLIST';
-        } else if (status === 'AVOID' && parentStatus === 'NONE') {
-          parentStatus = 'AVOID';
-        } else if (status === 'REVISIT' && parentStatus !== 'VISITED') {
-          parentStatus = 'REVISIT';
-        }
-
-        updatedPlaces[countryCode] = {
-          ...country,
-          status: parentStatus,
-          regions
-        };
-        
-        // Cleanup if empty
-        if (
-          updatedPlaces[countryCode].status === 'NONE' &&
-          !updatedPlaces[countryCode].lived &&
-          Object.keys(regions).length === 0 &&
-          (!updatedPlaces[countryCode].livedRegions || Object.keys(updatedPlaces[countryCode].livedRegions!).length === 0)
-        ) {
-          delete updatedPlaces[countryCode];
-        }
-        
-        return { places: updatedPlaces };
+        const places = { ...state.places };
+        updateRegionStatus(places, countryCode, regionCode, status);
+        return { places, hasMarkedPlace: state.hasMarkedPlace || status !== 'NONE' };
       }),
+
+      setRegionStatuses: (countryCode, regionCodes, status) => {
+        const before = get().places;
+        const places = { ...before };
+        for (const regionCode of regionCodes) updateRegionStatus(places, countryCode, regionCode, status);
+        const changed = [countryCode, ...regionCodes].filter((code) => before[code] !== places[code]);
+        set((state) => ({ places, hasMarkedPlace: state.hasMarkedPlace || status !== 'NONE' }));
+
+        return () => {
+          const current = get().places;
+          // Restore the entire batch only when its records are still current.
+          if (changed.some((code) => current[code] !== places[code])) return false;
+          const restored = { ...current };
+          for (const code of changed) {
+            if (before[code]) restored[code] = before[code];
+            else delete restored[code];
+          }
+          set({ places: restored });
+          return true;
+        };
+      },
 
       setCountryLived: (countryCode, lived) => set((state) => {
         const updatedPlaces = { ...state.places };
@@ -355,13 +390,17 @@ export const useStore = create<AppState>()(
         return { places: updatedPlaces };
       }),
       
-      loadPlaces: (places) => set({ places: sanitizePlaces(places) })
+      loadPlaces: (incoming) => set((state) => {
+        const places = sanitizePlaces(incoming);
+        return { places, hasMarkedPlace: state.hasMarkedPlace || hasStatusMarks(places) };
+      })
     }),
     {
       name: 'visited-places-storage',
       // Persist places, theme, and livedTrackingEnabled in localStorage
       partialize: (state) => ({
         places: state.places,
+        hasMarkedPlace: state.hasMarkedPlace,
         theme: state.theme,
         livedTrackingEnabled: state.livedTrackingEnabled,
       } as AppState),
@@ -369,6 +408,7 @@ export const useStore = create<AppState>()(
       onRehydrateStorage: () => (state) => {
         if (state && state.places) {
           state.places = sanitizePlaces(state.places);
+          state.hasMarkedPlace = state.hasMarkedPlace || hasStatusMarks(state.places);
         }
       }
     }

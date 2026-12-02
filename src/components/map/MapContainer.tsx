@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom';
+import { MARKED_STATUSES, STATUS_ICONS, STATUS_LABELS } from '../../config/placeStatuses';
+import { placeLink } from '../../utils/placeLinks';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { NUMERIC_TO_A3 } from '../../data/countries';
 import { StandardMap } from './StandardMap';
@@ -8,7 +11,7 @@ import { MapFilterBar } from './MapFilterBar';
 import { MapSearchBar } from './MapSearchBar';
 import { useStore } from '../../store/useStore';
 import type { PlaceStatus } from '../../store/useStore';
-import { ArrowLeft, Zap, X, Check, Heart, RotateCcw, Ban } from 'lucide-react';
+import { ArrowLeft, Zap, X } from 'lucide-react';
 import { COUNTRIES } from '../../data/countries';
 import { getTerritoriesForCountry, getTerritoryLabel, getAllTerritories } from '../../data/territoriesRegistry';
 import { TerritoryListPanel } from './TerritoryListPanel';
@@ -37,6 +40,7 @@ interface SelectedRegion {
 interface ContextMenuState {
   countryId: string;
   displayName?: string;
+  focusOnOpen?: boolean;
   x: number;
   y: number;
 }
@@ -46,17 +50,24 @@ const CARD_GRID_COUNTRIES = new Set([
   'ATF', 'PYF', 'COK', 'SHN', 'WLF', 'TON'
 ]);
 
-export const MapContainer: React.FC = () => {
-  const { places, setCountryStatus, setRegionStatus } = useStore();
+interface MapContainerProps {
+  initialCountry?: string;
+  initialRegion?: string;
+}
+
+export const MapContainer: React.FC<MapContainerProps> = ({ initialCountry, initialRegion }) => {
+  const { places, setCountryStatus, setRegionStatus, hasMarkedPlace } = useStore();
   const [mapStyle, setMapStyle] = useState<'STANDARD' | 'HEXAGON'>('STANDARD');
   const [showHexLabels, setShowHexLabels] = useState(true);
-  const [activeCountry, setActiveCountry] = useState<string | null>(null);
+  const [activeCountry, setActiveCountry] = useState<string | null>(initialRegion ? initialCountry ?? null : null);
   const [pendingDrilldown, setPendingDrilldown] = useState<string | null>(null);
   const [expressMode, setExpressMode] = useState<boolean>(false);
   const [expressStatus, setExpressStatus] = useState<PlaceStatus>('VISITED');
   const [subRegions, setSubRegions] = useState<TopoRegion[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedRegion, setSelectedRegion] = useState<SelectedRegion | null>(null);
+  const [selectedRegion, setSelectedRegion] = useState<SelectedRegion | null>(initialCountry && initialRegion
+    ? { sourceId: initialRegion, countryId: initialCountry, regionId: initialRegion }
+    : null);
   const [regionsReady, setRegionsReady] = useState(false);
   const [exitingSidebar, setExitingSidebar] = useState<{ countryId: string; name: string; regions: TopoRegion[] } | null>(null);
   const sidebarExitTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -110,7 +121,7 @@ export const MapContainer: React.FC = () => {
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
 
   // Search highlight
-  const [highlightedCountryA3, setHighlightedCountryA3] = useState<string | null>(null);
+  const [highlightedCountryA3, setHighlightedCountryA3] = useState<string | null>(initialRegion ? null : initialCountry ?? null);
 
   // Card grid state for archipelago nations
   const [cardGridFeatures, setCardGridFeatures] = useState<NERegionFeature[]>([]);
@@ -172,22 +183,18 @@ export const MapContainer: React.FC = () => {
 
   const territories = activeCountry ? getTerritoriesForCountry(activeCountry) : [];
 
-  // Country click → toggle status in express mode or show context menu
+  // Set the chosen status in Express mode, or show the place menu.
   const handleCountryClick = useCallback(
     (countryId: string, event: React.MouseEvent, displayName?: string) => {
       event?.stopPropagation?.();
       hideMapTooltip(); // Hide tooltip immediately when clicked/tapped (especially on mobile!)
       
       if (expressMode) {
-        if (countryId.includes('-')) {
-          const parentCode = countryId.split('-')[0];
-          const currentStatus = places[countryId]?.status || 'NONE';
-          const nextStatus = currentStatus === expressStatus ? 'NONE' : expressStatus;
-          setRegionStatus(parentCode, countryId, nextStatus);
-        } else {
-          const currentStatus = places[countryId]?.status || 'NONE';
-          const nextStatus = currentStatus === expressStatus ? 'NONE' : expressStatus;
-          setCountryStatus(countryId, nextStatus);
+        const parent = countryId.includes('-') ? countryId.split('-')[0] : null;
+        const currentStatus = (parent ? places[parent]?.regions?.[countryId] : undefined) ?? places[countryId]?.status;
+        if (currentStatus !== expressStatus) {
+          if (parent) setRegionStatus(parent, countryId, expressStatus);
+          else setCountryStatus(countryId, expressStatus);
         }
         return;
       }
@@ -257,6 +264,15 @@ export const MapContainer: React.FC = () => {
   const handleResultSelect = useCallback((result: SearchResult) => {
     if (result.kind === 'country') {
       setSelectedRegion(null);
+      if (!expressMode) {
+        setContextMenu({
+          countryId: result.id,
+          displayName: result.name,
+          focusOnOpen: true,
+          x: window.innerWidth / 2,
+          y: 130,
+        });
+      }
       return;
     }
     const selection: SelectedRegion = {
@@ -274,7 +290,7 @@ export const MapContainer: React.FC = () => {
     } else {
       handleDrillDown(result.countryId);
     }
-  }, [activeCountry, handleDrillDown]);
+  }, [activeCountry, expressMode, handleDrillDown]);
 
   useEffect(() => {
     if (!selectedRegion?.coordinates || selectedRegion.regionId || selectedRegion.resolutionFailed ||
@@ -332,8 +348,10 @@ export const MapContainer: React.FC = () => {
     }
   }, [selectedRegionData]);
 
+  const showFirstMarkHint = !sidebarCountry && !hasMarkedPlace;
+
   return (
-    <div className={`survey-map-shell${expressMode && activeCountry ? ' survey-map-shell--express-drilldown' : ''}${selectedRegion && activeCountry === selectedRegion.countryId ? ' survey-map-shell--search-selection' : ''}${sidebarExiting ? ' survey-map-shell--sidebar-exiting' : ''}`}>
+    <div className={`survey-map-shell${showFirstMarkHint ? ' survey-map-shell--first-mark' : ''}${expressMode && activeCountry ? ' survey-map-shell--express-drilldown' : ''}${selectedRegion && activeCountry === selectedRegion.countryId ? ' survey-map-shell--search-selection' : ''}${sidebarExiting ? ' survey-map-shell--sidebar-exiting' : ''}`}>
       {/* Floating Search Bar */}
       <MapSearchBar
         mapStyle={mapStyle}
@@ -365,21 +383,26 @@ export const MapContainer: React.FC = () => {
               <div className="map-search-selection__description">
                 {selectedRegion.placeName && <span className="map-search-selection__place">{selectedRegion.placeName} is in</span>}
                 <strong>{selectedRegionData.name}</strong>
-                <span className="map-search-selection__status">{selectedStatus === 'NONE' ? 'Not marked yet' : `Marked ${selectedStatus.toLowerCase()}`}</span>
+                <span className="map-search-selection__status">{STATUS_LABELS[selectedStatus]}</span>
               </div>
+              <Link className="survey-place-link" to={placeLink('/list', selectedRegion.countryId, selectedRegionData.id)}>Open in Places</Link>
               <div className="map-search-selection__actions" role="group" aria-label={`Mark ${selectedRegionData.name}`}>
-                {([['VISITED', 'Visited', Check], ['WISHLIST', 'Wishlist', Heart], ['REVISIT', 'Revisit', RotateCcw], ['AVOID', 'Avoid', Ban]] as const).map(([status, label, Icon]) => (
-                  <button type="button" key={status}
-                    className={`map-search-selection__action map-search-selection__action--${status.toLowerCase()}${selectedStatus === status ? ' map-search-selection__action--active' : ''}`}
-                    aria-pressed={selectedStatus === status}
-                    onClick={() => {
-                      const nextStatus = selectedStatus === status ? 'NONE' : status;
-                      if (selectedIsTerritory) setCountryStatus(selectedRegionData.id, nextStatus);
-                      else setRegionStatus(selectedRegion.countryId, selectedRegionData.id, nextStatus);
-                    }}>
-                    <Icon size={14} aria-hidden="true" /><span>{label}</span>
-                  </button>
-                ))}
+                {MARKED_STATUSES.map((status) => {
+                  const Icon = STATUS_ICONS[status];
+                  const label = STATUS_LABELS[status];
+                  return (
+                    <button type="button" key={status}
+                      className={`map-search-selection__action map-search-selection__action--${status.toLowerCase()}${selectedStatus === status ? ' map-search-selection__action--active' : ''}`}
+                      aria-pressed={selectedStatus === status}
+                      onClick={() => {
+                        const nextStatus = selectedStatus === status ? 'NONE' : status;
+                        if (selectedIsTerritory) setCountryStatus(selectedRegionData.id, nextStatus);
+                        else setRegionStatus(selectedRegion.countryId, selectedRegionData.id, nextStatus);
+                      }}>
+                      <Icon size={14} aria-hidden="true" /><span>{label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </>
           ) : (
@@ -396,22 +419,23 @@ export const MapContainer: React.FC = () => {
             <span>Express marking</span>
           </div>
           <div className="map-express-bar__statuses">
-            {([['VISITED', 'Visited'], ['WISHLIST', 'Wishlist'], ['REVISIT', 'Revisit'], ['AVOID', 'Avoid']] as [PlaceStatus, string][]).map(([status, label]) => (
-              <button
-                type="button"
-                key={status}
-                onClick={() => setExpressStatus(status)}
-                className={`map-express-bar__status map-express-bar__status--${status.toLowerCase()}${expressStatus === status ? ' map-express-bar__status--active' : ''}`}
-                aria-label={`Mark as ${label}`}
-                aria-pressed={expressStatus === status}
-              >
-                {status === 'VISITED' && <Check size={14} aria-hidden="true" />}
-                {status === 'WISHLIST' && <Heart size={14} aria-hidden="true" />}
-                {status === 'REVISIT' && <RotateCcw size={14} aria-hidden="true" />}
-                {status === 'AVOID' && <Ban size={14} aria-hidden="true" />}
-                <span>{label}</span>
-              </button>
-            ))}
+            {MARKED_STATUSES.map((status) => {
+              const Icon = STATUS_ICONS[status];
+              const label = STATUS_LABELS[status];
+              return (
+                <button
+                  type="button"
+                  key={status}
+                  onClick={() => setExpressStatus(status)}
+                  className={`map-express-bar__status map-express-bar__status--${status.toLowerCase()}${expressStatus === status ? ' map-express-bar__status--active' : ''}`}
+                  aria-label={`Mark as ${label}`}
+                  aria-pressed={expressStatus === status}
+                >
+                  <Icon size={14} aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
           <button type="button" onClick={() => setExpressMode(false)} className="map-express-bar__close" aria-label="Disable express marking" title="Disable express marking">
             <X size={16} aria-hidden="true" />
@@ -500,6 +524,7 @@ export const MapContainer: React.FC = () => {
         setShowWishlist={setShowWishlist}
         setShowAvoid={setShowAvoid}
         setShowRevisit={setShowRevisit}
+        showFirstMarkHint={showFirstMarkHint}
         activeCountry={sidebarCountry}
         subRegions={sidebarRegions}
       />
@@ -512,8 +537,12 @@ export const MapContainer: React.FC = () => {
             countryId={contextMenu.countryId}
             displayName={contextMenu.displayName}
             currentStatus={places[contextMenu.countryId]?.status || 'NONE'}
+            focusOnOpen={contextMenu.focusOnOpen}
             x={contextMenu.x}
             y={contextMenu.y}
+            placesLink={contextMenu.countryId.includes('-') && activeCountry && COUNTRIES.some(({ id }) => id === activeCountry)
+              ? placeLink('/list', activeCountry, contextMenu.countryId)
+              : COUNTRIES.some(({ id }) => id === contextMenu.countryId) ? placeLink('/list', contextMenu.countryId) : undefined}
             onSetStatus={handleSetStatus}
             onDrillDown={handleDrillDown}
             onClose={() => setContextMenu(null)}

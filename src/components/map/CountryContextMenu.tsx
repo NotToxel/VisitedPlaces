@@ -1,5 +1,7 @@
 import React, { useEffect, useRef } from 'react';
-import { Check, Heart, RotateCcw, Ban, X, ChevronRight, Home } from 'lucide-react';
+import { X, ChevronRight, Home } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { MARKED_STATUSES, STATUS_ICONS, STATUS_LABELS } from '../../config/placeStatuses';
 import { COUNTRIES } from '../../data/countries';
 import type { PlaceStatus } from '../../store/useStore';
 import { useStore } from '../../store/useStore';
@@ -10,6 +12,8 @@ import { ResidencyPeriodEditor } from '../common/ResidencyPeriodEditor';
 interface CountryContextMenuProps {
   countryId: string;
   displayName?: string;
+  placesLink?: string;
+  focusOnOpen?: boolean;
   currentStatus: PlaceStatus;
   x: number;
   y: number;
@@ -21,6 +25,8 @@ interface CountryContextMenuProps {
 export const CountryContextMenu: React.FC<CountryContextMenuProps> = ({
   countryId,
   displayName,
+  placesLink,
+  focusOnOpen,
   currentStatus,
   x,
   y,
@@ -37,6 +43,10 @@ export const CountryContextMenu: React.FC<CountryContextMenuProps> = ({
   const placeData = places[countryId];
   const isLived = Boolean(placeData?.lived);
   const periods = placeData?.periods || [];
+
+  useEffect(() => {
+    if (focusOnOpen) menuRef.current?.querySelector<HTMLButtonElement>('.country-context-menu__status-btn')?.focus();
+  }, [focusOnOpen, countryId]);
 
   // Reposition if overflowing viewport
   useEffect(() => {
@@ -80,13 +90,6 @@ export const CountryContextMenu: React.FC<CountryContextMenuProps> = ({
     };
   }, [onClose]);
 
-  const statusOptions: { status: PlaceStatus; label: string; icon: React.ReactNode }[] = [
-    { status: 'VISITED', label: 'Visited', icon: <Check size={16} /> },
-    { status: 'WISHLIST', label: 'Wishlist', icon: <Heart size={16} /> },
-    { status: 'REVISIT', label: 'Revisit', icon: <RotateCcw size={16} /> },
-    { status: 'AVOID', label: 'Avoid', icon: <Ban size={16} /> },
-  ];
-
   const handleStatusClick = (status: PlaceStatus) => {
     if (currentStatus === status) {
       onSetStatus(countryId, 'NONE');
@@ -125,7 +128,9 @@ export const CountryContextMenu: React.FC<CountryContextMenuProps> = ({
 
       {/* Status Buttons */}
       <div className="country-context-menu__actions">
-        {statusOptions.map(({ status, label, icon }) => {
+        {MARKED_STATUSES.map((status) => {
+          const Icon = STATUS_ICONS[status];
+          const label = STATUS_LABELS[status];
           const isActive = currentStatus === status;
           return (
             <button
@@ -135,7 +140,7 @@ export const CountryContextMenu: React.FC<CountryContextMenuProps> = ({
               title={isActive ? `Clear ${label}` : `Mark as ${label}`}
               aria-pressed={isActive}
             >
-              {icon}
+              <Icon size={16} aria-hidden="true" />
               <span>{label}</span>
             </button>
           );
@@ -177,6 +182,10 @@ export const CountryContextMenu: React.FC<CountryContextMenuProps> = ({
           )}
         </div>
       )}
+
+      {placesLink && <Link to={placesLink} className="country-context-menu__drilldown" onClick={onClose}>
+        <span>Open in Places</span><ChevronRight size={14} aria-hidden="true" />
+      </Link>}
 
       {/* Drill-Down Button */}
       {hasDrillDown && (

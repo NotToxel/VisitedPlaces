@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useShareCodeCopy } from '../hooks/useShareCodeCopy';
 import { useStore } from '../store/useStore';
 import { COUNTRIES } from '../data/countries';
 import { deserializePlaces, serializePlaces } from '../utils/serialization';
@@ -15,7 +16,6 @@ import {
   Check,
   Users,
   X,
-  Share2,
   Pencil,
   AlertCircle
 } from 'lucide-react';
@@ -23,7 +23,6 @@ import {
 
 const Compare: React.FC = () => {
   const { places: myPlaces } = useStore();
-  const [copied, setCopied] = useState(false);
   const [friendInput, setFriendInput] = useState('');
 
   // Inline group management states (no browser dialogs)
@@ -70,11 +69,7 @@ const Compare: React.FC = () => {
 
   const myShareCode = useMemo(() => serializePlaces(myPlaces), [myPlaces]);
 
-  const handleCopyCode = () => {
-    navigator.clipboard.writeText(myShareCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
+  const { copy, status: copyStatus } = useShareCodeCopy(myShareCode);
 
   const handleAddFriend = () => {
     const inputCode = friendInput.trim();
@@ -371,6 +366,33 @@ const Compare: React.FC = () => {
     );
   };
 
+  const copyCodeButton = (
+    <button type="button" onClick={copy} className="btn btn-primary btn-sm compare-header-card__share-btn">
+      {copyStatus === 'copied' ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+      {copyStatus === 'copied' ? 'Copied' : 'Copy my share code'}
+    </button>
+  );
+
+  const copyFeedback = copyStatus === 'error' && (
+    <div className="compare-copy-fallback">
+      <p role="alert">Couldn’t copy automatically. Select your share code below to copy it manually.</p>
+      <input readOnly className="input input-bordered" aria-label="Your share code" value={myShareCode}
+        onFocus={(event) => event.currentTarget.select()} onClick={(event) => event.currentTarget.select()} />
+    </div>
+  );
+
+  function renderFriendForm(className: string): React.ReactElement {
+    return (
+      <form className={className} onSubmit={(event) => { event.preventDefault(); handleAddFriend(); }}>
+        <input type="text" className="input input-bordered input-sm" aria-label="Friend’s share code"
+          placeholder="Paste a friend’s share code…" value={friendInput} onChange={(event) => setFriendInput(event.target.value)} />
+        <button type="submit" className="btn btn-secondary btn-sm" disabled={!friendInput.trim()}>
+          <Plus size={14} aria-hidden="true" /> Add friend
+        </button>
+      </form>
+    );
+  }
+
   // ── EMPTY STATE ───────────────────────────────────────────────────
   if (!hasImportedFriend) {
     return (
@@ -401,7 +423,7 @@ const Compare: React.FC = () => {
         {errorMsg && (
           <div className="compare-warning-banner" style={{ margin: '12px 20px 0 20px', width: 'auto' }}>
             <div className="compare-warning-banner__content">
-              <div className="compare-warning-banner__message">
+              <div className="compare-warning-banner__message" role="alert">
                 <AlertCircle size={14} />
                 <span>{errorMsg}</span>
               </div>
@@ -421,7 +443,7 @@ const Compare: React.FC = () => {
           <div className="compare-empty__icon-ring">
             <Users size={36} strokeWidth={1.5} style={{ color: 'var(--accent-primary)' }} />
           </div>
-          <h2 className="compare-empty__title">Compare Travel Maps</h2>
+          <h1 className="compare-empty__title">Compare maps</h1>
           <p className="compare-empty__subtitle">
             Discover mutual destinations, shared wishlists, and travel compatibility
             by comparing your map with friends.
@@ -443,24 +465,10 @@ const Compare: React.FC = () => {
           </div>
 
           <div className="compare-empty__actions">
-            <button onClick={handleCopyCode} className="btn btn-primary btn-sm" style={{ gap: '6px', paddingInline: '20px' }}>
-              {copied ? <Check size={14} /> : <Share2 size={14} />}
-              {copied ? 'Copied!' : 'Copy My Share Code'}
-            </button>
-            <div className="compare-empty__code-input">
-              <input
-                type="text"
-                className="input input-bordered input-sm"
-                placeholder="Paste a friend's share code here..."
-                value={friendInput}
-                onChange={e => setFriendInput(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleAddFriend()}
-                style={{ fontSize: '0.78rem' }}
-              />
-              <button className="btn btn-secondary btn-sm" onClick={handleAddFriend} style={{ gap: '4px' }}>
-                <Plus size={14} /> Add
-              </button>
-            </div>
+            {copyCodeButton}
+            {renderFriendForm('compare-empty__code-input')}
+            {copyFeedback}
+            <span className="sr-only" role="status">{copyStatus === 'copied' ? 'Share code copied.' : ''}</span>
           </div>
         </div>
 
@@ -497,7 +505,7 @@ const Compare: React.FC = () => {
         {errorMsg && (
           <div className="compare-warning-banner">
             <div className="compare-warning-banner__content">
-              <div className="compare-warning-banner__message">
+              <div className="compare-warning-banner__message" role="alert">
                 <AlertCircle size={14} />
                 <span>{errorMsg}</span>
               </div>
@@ -517,28 +525,11 @@ const Compare: React.FC = () => {
           <div className="compare-header-card__top">
             <h1 className="compare-header-card__title">Compare maps</h1>
 
-            {/* Centered Search/Paste input */}
-            <div className="compare-header-card__input-wrapper">
-              <input
-                type="text"
-                className="input input-bordered input-sm"
-                placeholder="Paste a friend's share code..."
-                value={friendInput}
-                onChange={e => setFriendInput(e.target.value)}
-                onKeyDown={e => e.key === 'Enter' && handleAddFriend()}
-                style={{ flex: 1, fontSize: '0.8rem' }}
-              />
-              <button className="btn btn-secondary btn-sm" onClick={handleAddFriend} style={{ gap: '4px' }}>
-                <Plus size={14} /> Add
-              </button>
-            </div>
-
-            {/* Share code copy */}
-            <button onClick={handleCopyCode} className="btn btn-primary btn-sm compare-header-card__share-btn" style={{ gap: '4px' }}>
-              {copied ? <Check size={14} /> : <Copy size={14} />}
-              {copied ? 'Copied!' : 'My Code'}
-            </button>
+            {renderFriendForm('compare-header-card__input-wrapper')}
+            {copyCodeButton}
           </div>
+          {copyFeedback}
+          <span className="sr-only" role="status">{copyStatus === 'copied' ? 'Share code copied.' : ''}</span>
 
           <div className="compare-header-card__divider" />
 

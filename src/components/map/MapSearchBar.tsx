@@ -252,7 +252,7 @@ export const MapSearchBar: React.FC<MapSearchBarProps> = ({
                 className={`map-search-bar__dropdown-item ${isHighlighted ? 'map-search-bar__dropdown-item--highlighted' : ''}`}
               >
                 <button type="button" className="map-search-bar__dropdown-button"
-                  onClick={() => selectResult(item)} onMouseEnter={() => setKbIndex(idx)}>
+                  onClick={(event) => { event.stopPropagation(); selectResult(item); }} onMouseEnter={() => setKbIndex(idx)}>
                   <FlagImage
                   placeId={item.kind === 'country' ? item.id : item.countryId}
                     className="flag-image--shape map-search-bar__dropdown-flag object-contain"

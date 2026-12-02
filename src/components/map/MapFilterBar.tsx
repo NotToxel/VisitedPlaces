@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Heart, RotateCcw, Ban, ChevronUp, EyeOff } from 'lucide-react';
+import { Check, ChevronUp, EyeOff } from 'lucide-react';
 import { useStore } from '../../store/useStore';
 import { COUNTRIES } from '../../data/countries';
 import { TickerNumber } from './TickerNumber';
+import { STATUS_ICONS, STATUS_LABELS } from '../../config/placeStatuses';
 
 interface MapFilterBarProps {
   showVisited: boolean;
+  showFirstMarkHint: boolean;
   showWishlist: boolean;
   showAvoid: boolean;
   showRevisit: boolean;
@@ -19,7 +21,7 @@ interface MapFilterBarProps {
 }
 
 export const MapFilterBar: React.FC<MapFilterBarProps> = ({
-  showVisited, showWishlist, showAvoid, showRevisit,
+  showVisited, showWishlist, showAvoid, showRevisit, showFirstMarkHint,
   setShowVisited, setShowWishlist, setShowAvoid, setShowRevisit,
   activeCountry = null, drilldownHeader, subRegions = [],
 }) => {
@@ -46,10 +48,10 @@ export const MapFilterBar: React.FC<MapFilterBarProps> = ({
   }, [places, activeCountry, subRegions]);
 
   const filters = [
-    { key: 'VISITED', label: 'Visited', icon: Check, shown: showVisited, toggle: () => setShowVisited(!showVisited) },
-    { key: 'WISHLIST', label: 'Wishlist', icon: Heart, shown: showWishlist, toggle: () => setShowWishlist(!showWishlist) },
-    { key: 'REVISIT', label: 'Revisit', icon: RotateCcw, shown: showRevisit, toggle: () => setShowRevisit(!showRevisit) },
-    { key: 'AVOID', label: 'Avoid', icon: Ban, shown: showAvoid, toggle: () => setShowAvoid(!showAvoid) },
+    { key: 'VISITED', label: STATUS_LABELS.VISITED, icon: STATUS_ICONS.VISITED, shown: showVisited, toggle: () => setShowVisited(!showVisited) },
+    { key: 'WISHLIST', label: STATUS_LABELS.WISHLIST, icon: STATUS_ICONS.WISHLIST, shown: showWishlist, toggle: () => setShowWishlist(!showWishlist) },
+    { key: 'REVISIT', label: STATUS_LABELS.REVISIT, icon: STATUS_ICONS.REVISIT, shown: showRevisit, toggle: () => setShowRevisit(!showRevisit) },
+    { key: 'AVOID', label: STATUS_LABELS.AVOID, icon: STATUS_ICONS.AVOID, shown: showAvoid, toggle: () => setShowAvoid(!showAvoid) },
   ] as const;
 
   const counts = activeCountry ? regionCounts : worldCounts;
@@ -57,6 +59,7 @@ export const MapFilterBar: React.FC<MapFilterBarProps> = ({
 
   return (
     <aside className={`map-filter-bar${activeCountry ? ' map-filter-bar--drilldown' : ''}${expanded ? ' map-filter-bar--expanded' : ''}`} aria-label="Map status filters">
+      {showFirstMarkHint && <p className="map-filter-bar__first-mark">Tap a country or search to mark it.</p>}
       <div className="map-filter-bar__heading">
         {activeCountry ? drilldownHeader : (
           <div className="map-filter-bar__intro">

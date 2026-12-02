@@ -1,17 +1,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { ArrowRight, ChevronRight, X } from 'lucide-react';
 import { COUNTRIES, NUMERIC_TO_A3 } from '../../data/countries';
-import type { PlaceStatus } from '../../store/useStore';
+import { STATUS_ICONS, STATUS_LABELS } from '../../config/placeStatuses';
 import type { CompareTraveler } from '../../utils/compareAnalysis';
 import { compareDestinations } from '../../utils/compareDestinations';
 import type { ComparedDestination } from '../../utils/compareDestinations';
 import { hasDrilldownSupport } from '../../utils/topojsonCache';
 import { CompareMap } from '../map/CompareMap';
 import { ComparisonAdvanced } from './ComparisonAdvanced';
-
-const STATUS_LABELS: Record<PlaceStatus, string> = {
-  VISITED: 'Visited', WISHLIST: 'Wants to go', REVISIT: 'Wants to return', AVOID: 'Avoid', NONE: 'Not marked',
-};
 
 interface ComparisonExperienceProps {
   travelers: readonly CompareTraveler[];
@@ -75,7 +71,8 @@ export function ComparisonExperience({ travelers, countryData, onCompareRegions 
           <ul className="compare-discovery__statuses">
             {travelers.map((person, index) => {
               const status = person.places[selectedCountry]?.status ?? 'NONE';
-              return <li key={index}><span>{person.name}</span><span className={`compare-discovery__person compare-discovery__person--${status.toLowerCase()}`}>{STATUS_LABELS[status]}</span></li>;
+              const Icon = status === 'NONE' ? null : STATUS_ICONS[status];
+              return <li key={index}><span>{person.name}</span><span className={`compare-discovery__person compare-discovery__person--${status.toLowerCase()}`}>{Icon && <Icon size={13} aria-hidden="true" />}{STATUS_LABELS[status]}</span></li>;
             })}
           </ul>
           {hasDrilldownSupport(selectedCountry) && <button className="compare-discovery__regions" type="button" onClick={() => onCompareRegions(selectedCountry)}>Compare regions <ArrowRight size={15} aria-hidden="true" /></button>}

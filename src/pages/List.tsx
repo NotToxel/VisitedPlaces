@@ -1,18 +1,17 @@
 import React, { useState, useEffect, useMemo, useDeferredValue, useCallback, useSyncExternalStore } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { MARKED_STATUSES, STATUS_ICONS, STATUS_LABELS } from '../config/placeStatuses';
 import { COUNTRIES } from '../data/countries';
 import type { Country } from '../data/countries';
 import { useStore } from '../store/useStore';
 import type { PlaceStatus } from '../store/useStore';
 import { 
   Search, 
-  Check, 
-  Heart, 
   ChevronDown, 
   ChevronRight, 
-  Ban, 
-  RotateCcw, 
   X, 
-  Home
+  Home,
+  SlidersHorizontal
 } from 'lucide-react';
 import type { TopoRegion } from '../utils/topojsonCache';
 import { ListDetailPanel } from '../components/list/ListDetailPanel';
@@ -49,23 +48,6 @@ const STATUS_PRIORITY: Record<string, number> = {
   NONE: 4,
 };
 
-// Status badge config for cards
-const BADGE_CONFIG: Record<string, { label: string; icon: React.ReactNode }> = {
-  VISITED: { label: 'Visited', icon: <Check size={9} /> },
-  WISHLIST: { label: 'Wishlist', icon: <Heart size={9} fill="currentColor" /> },
-  REVISIT: { label: 'Revisit', icon: <RotateCcw size={9} /> },
-  AVOID: { label: 'Avoid', icon: <Ban size={9} /> },
-};
-
-// Status group labels for "Status First" grouping
-const STATUS_GROUP_LABELS: Record<string, string> = {
-  VISITED: 'Visited',
-  WISHLIST: 'Wishlist',
-  REVISIT: 'Want to Revisit',
-  AVOID: 'Avoid',
-  NONE: 'Unselected',
-};
-
 const desktopQuery = window.matchMedia('(min-width: 1024px)');
 const subscribeDesktop = (onChange: () => void): (() => void) => {
   desktopQuery.addEventListener('change', onChange);
@@ -74,7 +56,15 @@ const subscribeDesktop = (onChange: () => void): (() => void) => {
 const getDesktopSnapshot = (): boolean => desktopQuery.matches;
 
 const List: React.FC = () => {
-  const { places, setCountryStatus, livedTrackingEnabled } = useStore();
+  const { search } = useLocation();
+  return <PlacesDirectory key={search} />;
+};
+
+function PlacesDirectory(): React.ReactElement {
+  const [params] = useSearchParams();
+  const initialCountry = COUNTRIES.find(({ id }) => id === params.get('country'))?.id ?? null;
+  const initialContinent = CONTINENTS.find(({ name }) => name === params.get('continent'));
+  const { places, setCountryStatus, setRegionStatus, setRegionStatuses, livedTrackingEnabled } = useStore();
   const isDesktop = useSyncExternalStore(subscribeDesktop, getDesktopSnapshot);
   
   // Search & Filters State
@@ -85,11 +75,14 @@ const List: React.FC = () => {
   const bucketKey = getPlaceBucketKey(deferredSearch);
   const [filterMode, setFilterMode] = useState<StatusFilter>('ALL');
   const [sortMode, setSortMode] = useState<SortMode>('A-Z');
-  const [continentFilter, setContinentFilter] = useState<Set<string>>(new Set());
+  const [continentFilter, setContinentFilter] = useState(() => new Set(initialContinent ? [initialContinent.name] : []));
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   // Sub-region loading & selection
-  const [selectedCountryId, setSelectedCountryId] = useState<string | null>(null);
+  const [selectedCountryId, setSelectedCountryId] = useState(initialCountry);
+  const [focusedRegion, setFocusedRegion] = useState(initialCountry ? params.get('region') : null);
+  const [bulkFeedback, setBulkFeedback] = useState<{ countryId: string; message: string; undo?: () => boolean } | null>(null);
   const [subRegionSearch, setSubRegionSearch] = useState('');
   const [subRegionFilter, setSubRegionFilter] = useState<'ALL' | 'VISITED' | 'WISHLIST' | 'REVISIT' | 'AVOID' | 'UNSELECTED'>('ALL');
   const [subRegionsByCountry, setSubRegionsByCountry] = useState<Record<string, TopoRegion[]>>({});
@@ -104,6 +97,7 @@ const List: React.FC = () => {
 
   const selectCountry = useCallback((id: string | null) => {
     setSelectedCountryId(id);
+    setFocusedRegion(null);
     setSubRegionSearch('');
     setSubRegionFilter('ALL');
   }, []);
@@ -160,26 +154,34 @@ const List: React.FC = () => {
 
   // Handle direct country status click
   const handleStatusChange = (id: string, newStatus: PlaceStatus) => {
-    const currentStatus = places[id]?.status || 'NONE';
-    setCountryStatus(id, currentStatus === newStatus ? 'NONE' : newStatus);
+    if (selectedCountryId && selectedRegions?.some((region) => region.id === id)) {
+      const currentStatus = places[selectedCountryId]?.regions?.[id] ?? places[id]?.status;
+      setRegionStatus(selectedCountryId, id, currentStatus === newStatus ? 'NONE' : newStatus);
+    } else {
+      const currentStatus = places[id]?.status;
+      setCountryStatus(id, currentStatus === newStatus ? 'NONE' : newStatus);
+    }
   };
 
-  // Bulk actions
-  const handleMarkAllVisited = (countryId: string) => {
-    const regions = subRegionsByCountry[countryId] || [];
-    regions.forEach(r => {
-      setCountryStatus(r.id, 'VISITED');
+  function applyRegionalStatus(countryId: string, status: 'VISITED' | 'NONE'): void {
+    const regions = subRegionsByCountry[countryId];
+    if (!regions?.length) return;
+    const undo = setRegionStatuses(countryId, regions.map(({ id }) => id), status);
+    setBulkFeedback({
+      countryId,
+      message: status === 'VISITED' ? `Marked all ${regions.length} regions visited.` : `Cleared the status of all ${regions.length} regions.`,
+      undo,
     });
-    setCountryStatus(countryId, 'VISITED');
-  };
+  }
 
-  const handleClearAllRegions = (countryId: string) => {
-    const regions = subRegionsByCountry[countryId] || [];
-    regions.forEach(r => {
-      setCountryStatus(r.id, 'NONE');
+  function undoRegionalStatus(): void {
+    if (!bulkFeedback?.undo) return;
+    const restored = bulkFeedback.undo();
+    setBulkFeedback({
+      countryId: bulkFeedback.countryId,
+      message: restored ? 'Regional changes undone.' : 'This country changed after the bulk edit. Undo is no longer available.',
     });
-    setCountryStatus(countryId, 'NONE');
-  };
+  }
 
   // Find country details
   const selectedCountry = useMemo(() => {
@@ -253,7 +255,7 @@ const List: React.FC = () => {
       { status: 'WISHLIST', label: 'Wishlist', dot: true },
       { status: 'REVISIT', label: 'Revisit', dot: true },
       { status: 'AVOID', label: 'Avoid', dot: true },
-      { status: 'UNSELECTED', label: 'Unselected', dot: false },
+      { status: 'UNSELECTED', label: STATUS_LABELS.NONE, dot: false },
     ];
     if (livedTrackingEnabled) {
       base.push({ status: 'LIVED', label: 'Lived', dot: true });
@@ -320,13 +322,13 @@ const List: React.FC = () => {
       // Group by status
       sortedCountries.forEach(country => {
         const status = places[country.id]?.status || 'NONE';
-        const groupLabel = STATUS_GROUP_LABELS[status] || 'Unselected';
+        const groupLabel = STATUS_LABELS[status];
         if (!groups[groupLabel]) groups[groupLabel] = [];
         groups[groupLabel].push(country);
       });
       // Return in status priority order
       const orderedGroups: Record<string, Country[]> = {};
-      for (const statusLabel of Object.values(STATUS_GROUP_LABELS)) {
+      for (const statusLabel of Object.values(STATUS_LABELS)) {
         if (groups[statusLabel]) {
           orderedGroups[statusLabel] = groups[statusLabel];
         }
@@ -371,8 +373,10 @@ const List: React.FC = () => {
       subRegionCounts={subRegionCounts}
       selectCountry={selectCountry}
       handleStatusChange={handleStatusChange}
-      handleMarkAllVisited={handleMarkAllVisited}
-      handleClearAllRegions={handleClearAllRegions}
+      focusedRegion={focusedRegion}
+      bulkFeedback={bulkFeedback?.countryId === selectedCountryId ? bulkFeedback : null}
+      onUndoBulk={undoRegionalStatus}
+      onBulkStatus={applyRegionalStatus}
     />
   );
 
@@ -382,6 +386,7 @@ const List: React.FC = () => {
     ...(search.trim() ? [`“${search.trim()}”`] : []),
   ];
   const hasActiveFilters = activeFilterLabels.length > 0;
+  const activeFilterCount = continentFilter.size + Number(filterMode !== 'ALL');
 
   return (
     <div className="survey-page survey-list p-4 md:p-6 h-full flex flex-col gap-4 overflow-hidden bg-transparent select-none max-w-6xl mx-auto w-full">
@@ -400,7 +405,7 @@ const List: React.FC = () => {
             <input 
               type="text" 
               className="input input-bordered input-sm !pl-8 w-full text-xs survey-list__search-input"
-              placeholder="Search countries, regions or cities…"
+              placeholder="Search places…"
               aria-label="Search countries, regions or cities"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -415,9 +420,14 @@ const List: React.FC = () => {
               </button>
             )}
           </div>
+          <button type="button" className="survey-list__filter-toggle" aria-expanded={filtersOpen}
+            aria-controls="directory-filters" onClick={() => setFiltersOpen(!filtersOpen)}>
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            Filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+          </button>
         </div>
 
-        <div className="survey-list__filters">
+        <div id="directory-filters" className={`survey-list__filters${filtersOpen ? ' survey-list__filters--open' : ''}`}>
         <div className="survey-list__filter-group" role="group" aria-label="Filter by continent">
         <span className="survey-list__filter-label">Continent</span>
         <div className="list-continent-chips">
@@ -521,7 +531,7 @@ const List: React.FC = () => {
                       {countriesInGroup.map(country => {
                         const status = places[country.id]?.status || 'NONE';
                         const isSelected = selectedCountryId === country.id;
-                        const badge = BADGE_CONFIG[status];
+                        const BadgeIcon = status === 'NONE' ? null : STATUS_ICONS[status];
                         const matchedPlaces = searchMatches.get(country.id) ?? [];
                         const isLived = livedTrackingEnabled && Boolean(places[country.id]?.lived);
 
@@ -557,10 +567,10 @@ const List: React.FC = () => {
                                     <span>Lived</span>
                                   </div>
                                 )}
-                                {badge && (
+                                {BadgeIcon && (
                                   <div className="list-country-card__status-badge">
-                                    {badge.icon}
-                                    <span>{badge.label}</span>
+                                    <BadgeIcon size={9} aria-hidden="true" />
+                                    <span>{STATUS_LABELS[status]}</span>
                                   </div>
                                 )}
                               </div>
@@ -569,46 +579,18 @@ const List: React.FC = () => {
                             {/* Direct country status actions */}
                             <div className="list-country-card__actions" onClick={e => e.stopPropagation()}>
                               <div className="flex gap-1 shrink-0">
-                                <button 
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleStatusChange(country.id, 'VISITED');
-                                  }}
-                                  title="Visited"
-                                  className={`list-country-card__action-btn list-country-card__action-btn--visited ${status === 'VISITED' ? 'list-country-card__action-btn--active' : ''}`}
-                                >
-                                  <Check size={13} />
-                                </button>
-                                <button 
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleStatusChange(country.id, 'WISHLIST');
-                                  }}
-                                  title="Wishlist"
-                                  className={`list-country-card__action-btn list-country-card__action-btn--wishlist ${status === 'WISHLIST' ? 'list-country-card__action-btn--active' : ''}`}
-                                >
-                                  <Heart size={13} fill={status === 'WISHLIST' ? 'currentColor' : 'none'} />
-                                </button>
-                                <button 
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleStatusChange(country.id, 'REVISIT');
-                                  }}
-                                  title="Revisit"
-                                  className={`list-country-card__action-btn list-country-card__action-btn--revisit ${status === 'REVISIT' ? 'list-country-card__action-btn--active' : ''}`}
-                                >
-                                  <RotateCcw size={13} />
-                                </button>
-                                <button 
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleStatusChange(country.id, 'AVOID');
-                                  }}
-                                  title="Avoid"
-                                  className={`list-country-card__action-btn list-country-card__action-btn--avoid ${status === 'AVOID' ? 'list-country-card__action-btn--active' : ''}`}
-                                >
-                                  <Ban size={13} />
-                                </button>
+                                {MARKED_STATUSES.map((action) => {
+                                  const Icon = STATUS_ICONS[action];
+                                  const active = status === action;
+                                  const label = STATUS_LABELS[action];
+                                  return <button key={action} type="button"
+                                    onClick={() => handleStatusChange(country.id, action)}
+                                    title={active ? `Clear ${label}` : `Mark as ${label}`}
+                                    aria-pressed={active} aria-label={`${country.name}: ${label}`}
+                                    className={`list-country-card__action-btn list-country-card__action-btn--${action.toLowerCase()}${active ? ' list-country-card__action-btn--active' : ''}`}>
+                                    <Icon size={14} aria-hidden="true" />
+                                  </button>;
+                                })}
                               </div>
                             </div>
                             {matchedPlaces.length > 0 && (

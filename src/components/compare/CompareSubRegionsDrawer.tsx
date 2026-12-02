@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, Check, Heart, RefreshCw, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { STATUS_ICONS, STATUS_LABELS } from '../../config/placeStatuses';
 import type { PlaceStatus, UserPlacesMap } from '../../store/useStore';
 import { fetchSubRegions } from '../../utils/topojsonCache';
 import type { TopoRegion } from '../../utils/topojsonCache';
@@ -162,39 +163,11 @@ export const CompareSubRegionsDrawer: React.FC<CompareSubRegionsDrawerProps> = (
 
   // Render status badge with lucide vector icon
   const renderStatusBadge = (status: PlaceStatus) => {
-    if (status === 'NONE') {
-      return (
-        <span className="compare-badge compare-badge--none" title="Not Checked">
-          <span className="compare-badge__none-dash">-</span>
-        </span>
-      );
-    }
-
-    let iconComp = null;
-    let className = 'compare-badge ';
-    let tooltip = '';
-
-    if (status === 'VISITED') {
-      iconComp = <Check size={11} strokeWidth={3} />;
-      className += 'compare-badge--visited';
-      tooltip = 'Visited';
-    } else if (status === 'WISHLIST') {
-      iconComp = <Heart size={11} fill="currentColor" />;
-      className += 'compare-badge--wishlist';
-      tooltip = 'Wishlist';
-    } else if (status === 'REVISIT') {
-      iconComp = <RefreshCw size={11} strokeWidth={3} />;
-      className += 'compare-badge--revisit';
-      tooltip = 'Want to Revisit';
-    } else if (status === 'AVOID') {
-      iconComp = <AlertCircle size={11} strokeWidth={3} />;
-      className += 'compare-badge--avoid';
-      tooltip = 'Avoid';
-    }
-
+    const Icon = status === 'NONE' ? null : STATUS_ICONS[status];
     return (
-      <span className={className} title={tooltip}>
-        {iconComp}
+      <span className={`compare-badge compare-badge--${status.toLowerCase()}`} title={STATUS_LABELS[status]}>
+        {Icon ? <Icon size={11} aria-hidden="true" /> : <span className="compare-badge__none-dash" aria-hidden="true">-</span>}
+        <span className="sr-only">{STATUS_LABELS[status]}</span>
       </span>
     );
   };

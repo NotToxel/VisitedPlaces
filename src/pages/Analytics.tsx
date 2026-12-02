@@ -1,8 +1,9 @@
 import React, { useMemo, useState, useEffect, useRef } from 'react';
+import { Link } from 'react-router-dom';
 import { useStore } from '../store/useStore';
 import { COUNTRIES } from '../data/countries';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend } from 'recharts';
-import { BarChart3, Globe, Award, Trophy, Compass, Heart, CheckCircle2, Lock, ChevronDown, Milestone } from 'lucide-react';
+import { BarChart3, Globe, Award, Trophy, Compass, Heart, CheckCircle2, Lock, ChevronDown, Milestone, ChevronRight } from 'lucide-react';
 import regionCounts from '../data/regionCounts.json';
 import { getAchievements, getTravelerLevel } from '../utils/achievements';
 import type { Achievement } from '../utils/achievements';
@@ -196,7 +197,7 @@ const Analytics: React.FC = () => {
         const unexplored = data.total - explored - data.wishlist;
         return {
           name,
-          Visited: explored,
+          Explored: explored,
           Wishlist: data.wishlist,
           Unexplored: unexplored > 0 ? unexplored : 0
         };
@@ -208,7 +209,11 @@ const Analytics: React.FC = () => {
       {/* Header */}
       <div className="glass-panel border border-base-300/50 p-4 rounded-2xl shrink-0 flex items-center justify-between select-none survey-page__header">
         <div className="flex items-center gap-2">
-          <h1>Your coverage</h1>
+          <div>
+            <h1>Your coverage</h1>
+            <p className="survey-coverage-total"><strong>{totalExplored} of {totalCountries} countries</strong> · {percentVisited}%</p>
+            <p className="survey-coverage-definition">Includes countries marked Visited or Revisit.</p>
+          </div>
         </div>
       </div>
 
@@ -226,15 +231,10 @@ const Analytics: React.FC = () => {
 
             <div className="flex justify-between items-start gap-2">
               <div className="flex flex-col">
-                <span className="text-[10px] uppercase font-bold text-base-content/40 tracking-wider">Explorer Standing</span>
                 <h3 className="text-xl font-extrabold text-base-content mt-1 flex items-center gap-2">
                   <Award className="text-accent-visited w-6 h-6 shrink-0" />
                   Level {levelInfo.level}: {levelInfo.name}
                 </h3>
-              </div>
-              <div className="text-right flex flex-col">
-                <span className="text-2xl font-black text-primary">{percentVisited}%</span>
-                <span className="text-[9px] font-bold text-base-content/40 uppercase mt-0.5">Total Coverage</span>
               </div>
             </div>
 
@@ -283,23 +283,17 @@ const Analytics: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 shrink-0">
 
           {/* Continent Progress Leaderboard */}
-          <div className="glass-panel border border-base-300/40 p-4.5 rounded-2xl bg-base-200/20 flex flex-col gap-3 h-80 select-none overflow-hidden">
+          <div className="glass-panel border border-base-300/40 p-4.5 rounded-2xl bg-base-200/20 flex flex-col gap-3 select-none overflow-hidden">
             <h3 className="flex items-center gap-2 font-bold text-xs text-base-content uppercase tracking-wider border-b border-base-300/30 pb-2">
               <Milestone size={14} className="text-primary shrink-0" />
-              Continent Leaderboard
+              Coverage by continent
             </h3>
-            <div className="flex-1 overflow-y-auto pr-1 flex flex-col gap-3">
-              {leaderboardData.map((cont, idx) => (
-                <div key={cont.name} className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1">
+              {leaderboardData.map((cont) => (
+                <Link key={cont.name} to={`/list?${new URLSearchParams({ continent: cont.name })}`}
+                  className="survey-coverage-continent flex flex-col gap-1" aria-label={`Browse places in ${cont.name}, ${cont.explored} of ${cont.total} countries explored`}>
                   <div className="flex items-center justify-between text-xs">
                     <div className="flex items-center gap-2 font-semibold text-base-content">
-                      <span className={`text-[10px] font-bold w-5 h-5 rounded-full flex items-center justify-center font-mono shrink-0
-                        ${idx === 0 ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : ''}
-                        ${idx === 1 ? 'bg-slate-300/10 text-slate-300 border border-slate-300/20' : ''}
-                        ${idx === 2 ? 'bg-amber-700/10 text-amber-600 border border-amber-700/20' : 'bg-base-300/20 text-base-content/40'}
-                      `}>
-                        {idx + 1}
-                      </span>
                       <span>{cont.name}</span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -307,17 +301,11 @@ const Analytics: React.FC = () => {
                         {cont.explored} / {cont.total}
                       </span>
                       <span className="font-extrabold text-xs text-primary">{cont.percent}%</span>
+                      <ChevronRight size={14} aria-hidden="true" />
                     </div>
                   </div>
-                  <div className="w-full bg-base-300/35 border border-base-300/15 rounded-full h-1.5 overflow-hidden">
-                    <div
-                      className={`h-full rounded-full transition-all duration-700
-                        ${idx === 0 ? 'bg-amber-500' : 'bg-primary'}
-                      `}
-                      style={{ width: `${cont.percent}%` }}
-                    />
-                  </div>
-                </div>
+                  <progress className="traveler-level__progress" max={100} value={cont.percent} aria-hidden="true" />
+                </Link>
               ))}
             </div>
           </div>
@@ -326,7 +314,7 @@ const Analytics: React.FC = () => {
           <div className="glass-panel border border-base-300/40 p-4.5 rounded-2xl bg-base-200/20 flex flex-col gap-3 h-80 select-none overflow-hidden min-h-0 min-w-0">
             <h3 className="flex items-center gap-2 font-bold text-xs text-base-content uppercase tracking-wider border-b border-base-300/30 pb-2">
               <BarChart3 size={14} className="text-primary shrink-0" />
-              Regional Profile Comparison
+              Travel by continent
             </h3>
             <div ref={chartContainerRef} className="w-full h-[240px] mt-2 relative min-h-0 min-w-0">
               {chartDimensions.width > 0 && chartDimensions.height > 0 && (
@@ -344,7 +332,7 @@ const Analytics: React.FC = () => {
                     }}
                   />
                   <Legend verticalAlign="top" height={32} iconSize={8} formatter={(value) => <span className="text-[10px] font-semibold text-base-content/85">{value}</span>} />
-                  <Bar dataKey="Visited" stackId="a" fill="var(--accent-visited)" />
+                  <Bar dataKey="Explored" name="Countries explored" stackId="a" fill="var(--accent-visited)" />
                   <Bar dataKey="Wishlist" stackId="a" fill="var(--accent-wishlist)" />
                   <Bar dataKey="Unexplored" stackId="a" fill="var(--bg-base-300)" opacity={0.45} radius={[3, 3, 0, 0]} />
                 </BarChart>

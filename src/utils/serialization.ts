@@ -92,7 +92,8 @@ export const deserializePlaces = (encodedStr: string): UserPlacesMap | null => {
     }
 
     const jsonStr = decodeURIComponent(escape(atob(base64)));
-    const parsed = JSON.parse(jsonStr) as Record<string, unknown>;
+    const parsed: unknown = JSON.parse(jsonStr);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
     
     // Unpack compact periods if present
     const normalized: UserPlacesMap = {};

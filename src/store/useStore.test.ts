@@ -46,6 +46,7 @@ describe('Zustand App Store', () => {
     useStore.setState({
       places: {},
       theme: 'dark',
+      hasMarkedPlace: false,
     });
   });
 
@@ -62,6 +63,45 @@ describe('Zustand App Store', () => {
 
       store.getState().toggleTheme();
       expect(store.getState().theme).toBe('dark');
+    });
+  });
+
+  describe('Bulk regional status edits', () => {
+    it('clears both region representations in one update and restores them without losing unrelated edits', () => {
+      const store = useStore.getState();
+      store.loadPlaces({
+        USA: { status: 'REVISIT', regions: { 'USA-US-NY': 'WISHLIST', 'USA-US-CA': 'AVOID' } },
+        'USA-US-CA': { status: 'AVOID', regions: {}, lived: true },
+      });
+      const previous = useStore.getState().places;
+      let updates = 0;
+      const unsubscribe = useStore.subscribe(() => updates++);
+      const undo = store.setRegionStatuses('USA', ['USA-US-NY', 'USA-US-CA'], 'NONE');
+      unsubscribe();
+
+      expect(updates).toBe(1);
+      expect(useStore.getState().places.USA).toEqual({ status: 'REVISIT', regions: {} });
+      expect(useStore.getState().places['USA-US-CA']).toMatchObject({ status: 'NONE', lived: true });
+      store.setCountryStatus('CAN', 'VISITED');
+      expect(undo()).toBe(true);
+      expect(useStore.getState().places).toMatchObject({ ...previous, CAN: { status: 'VISITED' } });
+      expect(useStore.getState().places['USA-US-NY']).toBeUndefined();
+    });
+
+    it('can undo the country cascade and preserves newer edits to the same country', () => {
+      const store = useStore.getState();
+      const undo = store.setRegionStatuses('USA', ['USA-US-NY'], 'VISITED');
+      expect(useStore.getState().places.USA.status).toBe('VISITED');
+      expect(undo()).toBe(true);
+      expect(useStore.getState().places).toEqual({});
+
+      const undoNext = store.setRegionStatuses('USA', ['USA-US-NY'], 'VISITED');
+      store.setRegionStatus('USA', 'USA-US-NY', 'REVISIT');
+      expect(undoNext()).toBe(false);
+      expect(useStore.getState().places['USA-US-NY'].status).toBe('REVISIT');
+      store.setCountryStatus('USA', 'NONE');
+      expect(useStore.getState().places.USA.regions['USA-US-NY']).toBe('REVISIT');
+      expect(useStore.getState().hasMarkedPlace).toBe(true);
     });
   });
 

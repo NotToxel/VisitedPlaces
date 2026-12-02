@@ -1,5 +1,8 @@
 import React from 'react';
-import { Ban, Check, Globe, Heart, Home, Loader2, RotateCcw, Search, Trophy, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { MARKED_STATUSES, STATUS_ICONS, STATUS_LABELS } from '../../config/placeStatuses';
+import { placeLink } from '../../utils/placeLinks';
+import { Ban, Check, Globe, Heart, Home, Loader2, MapPin, RotateCcw, Search, Trophy, X } from 'lucide-react';
 import type { Country } from '../../data/countries';
 import type { PlaceStatus, UserPlacesMap } from '../../store/useStore';
 import { useStore } from '../../store/useStore';
@@ -33,15 +36,16 @@ interface ListDetailPanelProps {
   subRegionCounts: Record<StatusFilter, number>;
   selectCountry: (id: string | null) => void;
   handleStatusChange: (id: string, status: PlaceStatus) => void;
-  handleMarkAllVisited: (countryId: string) => void;
-  handleClearAllRegions: (countryId: string) => void;
+  focusedRegion: string | null;
+  bulkFeedback: { message: string; undo?: () => boolean } | null;
+  onUndoBulk: () => void;
+  onBulkStatus: (countryId: string, status: 'VISITED' | 'NONE') => void;
 }
 
 export function ListDetailPanel({
   selectedCountry, stats, places, subRegionsByCountry, loadingSubRegions, regionErrors, retrySubRegions,
   subRegionSearch, setSubRegionSearch, subRegionFilter, setSubRegionFilter,
-  subRegionCounts, selectCountry, handleStatusChange, handleMarkAllVisited,
-  handleClearAllRegions,
+  subRegionCounts, selectCountry, handleStatusChange, focusedRegion, bulkFeedback, onUndoBulk, onBulkStatus,
 }: ListDetailPanelProps) {
     const { livedTrackingEnabled, setCountryLived, setRegionLived, setCountryPeriods } = useStore();
 
@@ -70,7 +74,7 @@ export function ListDetailPanel({
                 <span className="text-[9px] text-base-content/50 mt-0.5">Places planned</span>
               </div>
               <div className="bg-base-200/30 border border-base-300/40 rounded-xl p-2.5 flex flex-col">
-                <span className="text-[10px] uppercase font-bold text-base-content/40">Want to Revisit</span>
+                <span className="text-[10px] uppercase font-bold text-base-content/40">Revisit</span>
                 <span className="text-lg font-extrabold text-accent-revisit mt-0.5">{stats.revisit}</span>
                 <span className="text-[9px] text-base-content/50 mt-0.5">Return trips</span>
               </div>
@@ -136,7 +140,7 @@ export function ListDetailPanel({
     // Filter subregions
     const allSubregions = subRegionsByCountry[selectedCountry.id] || [];
     const filteredSubregions = allSubregions.filter(state => {
-      const stateStatus = places[state.id]?.status || 'NONE';
+      const stateStatus = places[selectedCountry.id]?.regions?.[state.id] ?? places[state.id]?.status ?? 'NONE';
       const matchesSearch = subRegionSearch === '' ||
         fuzzyMatch(subRegionSearch, state.name) ||
         state.id.toLowerCase().includes(subRegionSearch.toLowerCase());
@@ -165,6 +169,9 @@ export function ListDetailPanel({
             <div className="flex flex-col min-w-0">
               <h3 className="font-extrabold text-sm text-base-content truncate leading-tight">{selectedCountry.name}</h3>
               <span className="text-[10px] opacity-50 font-mono tracking-wider">{selectedCountry.id} • {selectedCountry.continent}</span>
+              <Link to={placeLink('/', selectedCountry.id)} className="survey-place-link survey-detail-panel__map-link">
+                <MapPin size={15} aria-hidden="true" /> View on map
+              </Link>
             </div>
           </div>
           <button
@@ -184,29 +191,19 @@ export function ListDetailPanel({
             <span className="text-[10px] uppercase font-bold text-base-content/40 tracking-wider">Overall Travel Status</span>
 
             <div className="grid grid-cols-2 gap-1.5 mt-0.5">
-              {(['VISITED', 'WISHLIST', 'REVISIT', 'AVOID'] as const).map(mode => {
+              {MARKED_STATUSES.map(mode => {
                 const isActive = countryStatus === mode;
-                const label = mode === 'VISITED' ? 'Visited' : mode === 'WISHLIST' ? 'Wishlist' : mode === 'REVISIT' ? 'Revisit' : 'Avoid';
-                const activeColor =
-                  mode === 'VISITED' ? 'var(--accent-visited)' :
-                  mode === 'WISHLIST' ? 'var(--accent-wishlist)' :
-                  mode === 'REVISIT' ? 'var(--accent-revisit)' :
-                  'var(--accent-avoid)';
+                const Icon = STATUS_ICONS[mode];
 
                 return (
                   <button
                     key={mode}
                     onClick={() => handleStatusChange(selectedCountry.id, mode)}
-                    className={`survey-detail-panel__status-btn btn btn-outline btn-xs font-semibold gap-1.5 transition-all text-[11px] justify-start ${
-                      isActive ? 'btn-active bg-primary/10' : 'text-base-content/75 border-base-300/30 hover:text-primary'
-                    }`}
-                    style={{
-                      borderColor: isActive ? activeColor : undefined,
-                      color: isActive ? activeColor : undefined
-                    }}
+                    aria-pressed={isActive}
+                    className={`survey-detail-panel__status-btn survey-status--${mode.toLowerCase()} btn btn-outline btn-xs font-semibold gap-1.5 text-[11px] justify-start`}
                   >
-                    <div className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: activeColor }} />
-                    <span>{label}</span>
+                    <Icon size={13} aria-hidden="true" />
+                    <span>{STATUS_LABELS[mode]}</span>
                   </button>
                 );
               })}
@@ -340,7 +337,7 @@ export function ListDetailPanel({
                           {mode === 'AVOID' && <Ban size={8} />}
                           <span>
                             {mode === 'ALL' ? 'All' :
-                             mode === 'UNSELECTED' ? 'Unselected' :
+                             mode === 'UNSELECTED' ? STATUS_LABELS.NONE :
                              mode.charAt(0) + mode.slice(1).toLowerCase()}
                           </span>
                           <span className="opacity-55 ml-0.5 font-mono text-[8px] bg-black/15 px-1 rounded-sm">
@@ -354,18 +351,25 @@ export function ListDetailPanel({
                   {/* Bulk Actions */}
                   <div className="grid grid-cols-2 gap-1.5 shrink-0 mt-0.5">
                     <button
-                      onClick={() => handleMarkAllVisited(selectedCountry.id)}
+                      onClick={() => onBulkStatus(selectedCountry.id, 'VISITED')}
+                      disabled={subRegionCounts.VISITED === subRegionCounts.ALL}
                       className="survey-detail-panel__bulk-btn btn btn-neutral btn-xs text-[10px] font-semibold flex items-center justify-center gap-1 hover:text-accent-visited"
                     >
-                      <Check size={11} /> Mark All Visited
+                      <Check size={11} /> Mark all {subRegionCounts.ALL} regions visited
                     </button>
                     <button
-                      onClick={() => handleClearAllRegions(selectedCountry.id)}
+                      onClick={() => onBulkStatus(selectedCountry.id, 'NONE')}
+                      disabled={subRegionCounts.UNSELECTED === subRegionCounts.ALL}
                       className="survey-detail-panel__bulk-btn btn btn-neutral btn-xs text-[10px] font-semibold flex items-center justify-center gap-1 hover:text-error"
                     >
-                      <RotateCcw size={11} /> Clear All Regions
+                      <RotateCcw size={11} /> Clear all {subRegionCounts.ALL} region statuses
                     </button>
                   </div>
+
+                  {bulkFeedback && <div className="survey-detail-panel__bulk-feedback">
+                    <span role="status">{bulkFeedback.message}</span>
+                    {bulkFeedback.undo && <button type="button" className="survey-place-link" onClick={onUndoBulk}>Undo</button>}
+                  </div>}
 
                   {/* Scrollable Subregions checklist */}
                   <div className="survey-detail-panel__list flex-1 min-h-0 overflow-y-auto mt-1 flex flex-col gap-1 pr-1 bg-base-300/10 border border-base-300/30 rounded-md p-1.5">
@@ -375,7 +379,7 @@ export function ListDetailPanel({
                       </div>
                     ) : (
                       filteredSubregions.map(state => {
-                        const stateStatus = places[state.id]?.status || 'NONE';
+                        const stateStatus = places[selectedCountry.id]?.regions?.[state.id] ?? places[state.id]?.status ?? 'NONE';
                         const isStateLived = Boolean(
                           places[selectedCountry.id]?.livedRegions?.[state.id] ||
                           places[state.id]?.lived
@@ -384,6 +388,10 @@ export function ListDetailPanel({
                         return (
                           <div
                             key={state.id}
+                            data-focused={focusedRegion === state.id || undefined}
+                            ref={focusedRegion === state.id ? (row) => {
+                              if (row) row.scrollIntoView({ block: 'nearest' });
+                            } : undefined}
                             className={`survey-detail-panel__region-row flex items-center justify-between py-1.5 px-2 rounded-md border text-[12px] font-medium transition-all gap-2 ${
                               stateStatus === 'VISITED' ? 'bg-accent-visited/10 border-accent-visited/20 text-accent-visited font-bold' :
                               stateStatus === 'WISHLIST' ? 'bg-accent-wishlist/10 border-accent-wishlist/20 text-accent-wishlist font-bold' :
@@ -406,7 +414,11 @@ export function ListDetailPanel({
                                   className="flag-image--shape w-7.5 h-5 object-contain"
                                 />
                               </div>
-                              <span className="truncate flex-1 font-bold">{state.name}</span>
+                              <span className="flex-1 font-bold">{state.name}</span>
+                              <Link to={placeLink('/', selectedCountry.id, state.id)} className="survey-place-link survey-detail-panel__region-map"
+                                title="View on map" aria-label={`View ${state.name} on map`}>
+                                <MapPin size={15} aria-hidden="true" />
+                              </Link>
                               {isStateLived && (
                                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-base-300 text-primary flex items-center gap-1" title="Lived in this region">
                                   <Home size={10} />
@@ -426,34 +438,17 @@ export function ListDetailPanel({
                                   <Home size={13} />
                                 </button>
                               )}
-                              <button
-                                onClick={() => handleStatusChange(state.id, 'VISITED')}
-                                className={`btn btn-square btn-sm h-7.5 w-7.5 ${stateStatus === 'VISITED' ? 'btn-success text-white border-none' : 'btn-ghost text-base-content/30 hover:text-accent-visited hover:bg-accent-visited/10'}`}
-                                title="Visited"
-                              >
-                                <Check size={13} />
-                              </button>
-                              <button
-                                onClick={() => handleStatusChange(state.id, 'WISHLIST')}
-                                className={`btn btn-square btn-sm h-7.5 w-7.5 ${stateStatus === 'WISHLIST' ? 'btn-secondary text-white border-none' : 'btn-ghost text-base-content/30 hover:text-accent-wishlist hover:bg-accent-wishlist/10'}`}
-                                title="Wishlist"
-                              >
-                                <Heart size={13} fill={stateStatus === 'WISHLIST' ? 'currentColor' : 'none'} />
-                              </button>
-                              <button
-                                onClick={() => handleStatusChange(state.id, 'REVISIT')}
-                                className={`btn btn-square btn-sm h-7.5 w-7.5 ${stateStatus === 'REVISIT' ? 'btn-warning text-white border-none' : 'btn-ghost text-base-content/30 hover:text-accent-revisit hover:bg-accent-revisit/10'}`}
-                                title="Revisit"
-                              >
-                                <RotateCcw size={13} />
-                              </button>
-                              <button
-                                onClick={() => handleStatusChange(state.id, 'AVOID')}
-                                className={`btn btn-square btn-sm h-7.5 w-7.5 ${stateStatus === 'AVOID' ? 'btn-error text-white border-none' : 'btn-ghost text-base-content/30 hover:text-accent-avoid hover:bg-accent-avoid/10'}`}
-                                title="Avoid"
-                              >
-                                <Ban size={13} />
-                              </button>
+                              {MARKED_STATUSES.map((action) => {
+                                const Icon = STATUS_ICONS[action];
+                                const active = stateStatus === action;
+                                const label = STATUS_LABELS[action];
+                                return <button key={action} type="button" onClick={() => handleStatusChange(state.id, action)}
+                                  title={active ? `Clear ${label}` : `Mark as ${label}`}
+                                  aria-pressed={active} aria-label={`${state.name}: ${label}`}
+                                  className={`survey-detail-panel__status-btn survey-status--${action.toLowerCase()} btn btn-square btn-ghost btn-sm`}>
+                                  <Icon size={13} aria-hidden="true" />
+                                </button>;
+                              })}
                             </div>
                           </div>
                         );

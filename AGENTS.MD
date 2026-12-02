@@ -1,7 +1,7 @@
 # AGENTS.MD — VisitedPlaces Project Guide
 
-> **Version**: 2.6.5
-> **Last Updated**: 2026-10-17
+> **Version**: 2.7.0
+> **Last Updated**: 2026-12-02
 > **Status**: Active Development
 
 ---
@@ -260,7 +260,7 @@ We use [Semantic Versioning](https://semver.org/):
 
 ### Current Version
 
-`2.6.5` — Clearer Places search and faster region details, improved hex maps, accurate offline Insights totals, and accessible About links.
+`2.7.0` — Clearer map marking and mobile filters, undo for bulk region edits, linked coverage and place details, and safer share-code imports.
 
 ### Display
 
