@@ -92,6 +92,11 @@ function createPlacesStore() {
   setRegion('AUS', 'AU-QLD', 'VISITED');
   setRegion('AUS', 'AU-WA', 'WISHLIST');
 
+  places.CAN.lived = true;
+  places.CAN.periods = [{ id: 'demo-canada', start: '2016', end: '2019', note: 'Toronto' }];
+  places.GBR.lived = true;
+  places.GBR.periods = [{ id: 'demo-uk', start: '2020', current: true, note: 'Current home' }];
+
   return places;
 }
 
@@ -171,9 +176,21 @@ async function capture() {
 
   const page = await context.newPage();
 
+  async function openUsaRegions() {
+    await page.getByRole('textbox', { name: 'Find a country or place' }).fill('United States');
+    await page.getByRole('list', { name: 'Search suggestions' }).getByRole('button').filter({ hasText: 'United States' }).first().click();
+    await page.locator('path.rsm-geography[stroke="var(--accent-highlight)"]').dispatchEvent('click', { clientX: 200, clientY: 300 });
+    await page.getByRole('button', { name: /Explore regions/i }).click();
+    await page.getByRole('button', { name: /Back to World/i }).waitFor({ timeout: 40000 });
+    await page.locator('.standard-map-wrapper--drilldown path.rsm-geography').first().waitFor({ timeout: 40000 });
+    await page.locator('.map-loading-overlay').waitFor({ state: 'hidden', timeout: 40000 });
+    await page.waitForTimeout(1500);
+  }
+
   // Set localStorage demo data before navigation
   await page.addInitScript(
     ({ userPlaces, groups }) => {
+      if (localStorage.getItem('visited-places-storage')) return;
       localStorage.setItem(
         'visited-places-storage',
         JSON.stringify({
@@ -191,6 +208,7 @@ async function capture() {
 
   console.log('📸 1. Capturing World Map (Standard View)...');
   await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
+  await page.getByRole('link', { name: 'VisitedPlaces home' }).waitFor();
   await page.waitForTimeout(3000); // Allow TopoJSON render & animations
   await page.screenshot({
     path: path.join(outputDir, '01-world-map.png'),
@@ -212,41 +230,7 @@ async function capture() {
   await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
   await page.waitForTimeout(2000);
 
-  // Trigger click on USA path
-  await page.evaluate(() => {
-    const paths = Array.from(document.querySelectorAll('path.rsm-geography'));
-    const tooltipEl = document.getElementById('map-tooltip');
-    
-    for (let i = 0; i < paths.length; i++) {
-      const p = paths[i];
-      const propKey = Object.keys(p).find(k => k.startsWith('__reactProps'));
-      const props = propKey ? p[propKey] : null;
-      if (props && props.onMouseEnter) {
-        props.onMouseEnter({ clientX: 200, clientY: 200 });
-        const text = tooltipEl?.textContent || '';
-        if (text.includes('United States')) {
-          props.onClick?.({
-            stopPropagation: () => {},
-            clientX: 400,
-            clientY: 300
-          });
-          break;
-        }
-      }
-    }
-  });
-
-  await page.waitForTimeout(1000);
-  const exploreBtn = page.locator('button:has-text("Explore regions")').first();
-  if (await exploreBtn.isVisible()) {
-    await exploreBtn.click();
-    // Wait for Natural Earth admin-1 GeoJSON to download and map to zoom
-    await page.waitForFunction(() => {
-      const text = document.body.textContent || '';
-      return !text.includes('Loading') || text.includes('Back') || text.includes('Territories');
-    }, { timeout: 40000 });
-    await page.waitForTimeout(3000);
-  }
+  await openUsaRegions();
 
   await page.screenshot({
     path: path.join(outputDir, '06-regional-drilldown.png'),
@@ -267,9 +251,8 @@ async function capture() {
     await searchInputList.fill('United States');
     await page.waitForTimeout(1000);
   }
-  const usaCard = page.locator('.list-country-card').filter({ hasText: 'United States of America' });
+  const usaCard = page.locator('.list-country-card').filter({ hasText: 'United States' }).first();
   await usaCard.click();
-  await page.locator('.survey-list__sidebar').getByText('Sub-regions Explorer').waitFor();
   await page.locator('.survey-list__sidebar input[placeholder="Find region..."]').waitFor({ timeout: 40000 });
   await page.screenshot({
     path: path.join(outputDir, '07-subregions-drawer.png'),
@@ -305,24 +288,7 @@ async function capture() {
   });
 
   console.log('📸 9. Capturing Light Mobile Regional Map...');
-  await page.evaluate(() => {
-    const paths = Array.from(document.querySelectorAll('path.rsm-geography'));
-    const tooltipEl = document.getElementById('map-tooltip');
-    for (const path of paths) {
-      const propKey = Object.keys(path).find(key => key.startsWith('__reactProps'));
-      const props = propKey ? path[propKey] : null;
-      props?.onMouseEnter?.({ clientX: 200, clientY: 200 });
-      if (tooltipEl?.textContent?.includes('United States')) {
-        props.onClick?.({ stopPropagation: () => {}, clientX: 200, clientY: 300 });
-        props.onMouseLeave?.();
-        return;
-      }
-    }
-    throw new Error('United States map path was not found');
-  });
-  await page.getByRole('button', { name: /Explore regions/i }).click();
-  await page.getByRole('button', { name: /Back to World/i }).waitFor({ timeout: 40000 });
-  await page.waitForTimeout(1500);
+  await openUsaRegions();
   await page.screenshot({ path: path.join(outputDir, '09-light-mobile-regions.png'), fullPage: false });
 
   const mobileNav = page.getByRole('navigation', { name: 'Mobile navigation' });
@@ -333,9 +299,9 @@ async function capture() {
   await page.screenshot({ path: path.join(outputDir, '10-light-mobile-places.png'), fullPage: false });
 
   console.log('📸 11. Capturing Light Mobile Place Detail...');
-  await page.getByRole('textbox', { name: 'Search countries' }).fill('United States');
-  await page.locator('.list-country-card').filter({ hasText: 'United States of America' }).click();
-  await page.getByText('Sub-regions Explorer').last().waitFor();
+  await page.getByRole('textbox', { name: 'Search countries, regions or cities' }).fill('United States');
+  await page.locator('.list-country-card').filter({ hasText: 'United States' }).first().click();
+  await page.getByPlaceholder('Find region...').last().waitFor({ timeout: 40000 });
   await page.waitForTimeout(1000);
   await page.screenshot({ path: path.join(outputDir, '11-light-mobile-place-detail.png'), fullPage: false });
   await page.getByTitle('Close details').last().click();
@@ -351,6 +317,36 @@ async function capture() {
   await page.getByRole('heading', { name: 'Compare maps' }).waitFor();
   await page.waitForTimeout(1200);
   await page.screenshot({ path: path.join(outputDir, '13-light-mobile-compare.png'), fullPage: false });
+
+  console.log('📸 14. Capturing Light Mobile About...');
+  await page.goto(`${baseUrl}/about`, { waitUntil: 'networkidle' });
+  await page.getByRole('heading', { name: 'Keep a record of everywhere.' }).waitFor();
+  await page.screenshot({ path: path.join(outputDir, '14-light-mobile-about.png'), fullPage: false });
+
+  console.log('📸 15. Capturing Desktop About...');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: path.join(outputDir, '15-about.png'), fullPage: false });
+
+  console.log('📸 16. Capturing Settings...');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('checkbox', { name: "Track places you've lived" }).check();
+  await page.screenshot({ path: path.join(outputDir, '16-settings.png'), fullPage: false });
+  await page.getByRole('button', { name: 'Close settings' }).click();
+
+  console.log('📸 17. Capturing Residency Timeline...');
+  await page.goto(`${baseUrl}/analytics`, { waitUntil: 'networkidle' });
+  await page.getByRole('heading', { name: 'Places Called Home' }).evaluate(heading => {
+    heading.closest('.glass-panel').scrollIntoView({ block: 'start' });
+  });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(outputDir, '17-residency-timeline.png'), fullPage: false });
+
+  console.log('📸 18. Capturing Express Marking...');
+  await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Enable express marking' }).click();
+  await page.getByRole('group', { name: 'Express marking status' }).waitFor();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: path.join(outputDir, '18-express-marking.png'), fullPage: false });
 
   await browser.close();
   console.log(`✅ All screenshots captured successfully in: ${outputDir}`);
