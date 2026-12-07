@@ -291,7 +291,15 @@ input[type="text"]:focus-visible, input[type="search"]:focus-visible {
   letter-spacing: -.025em;
   white-space: nowrap;
 }
-.survey-brand__mark { display: grid; place-items: center; color: var(--accent-primary); }
+.survey-brand__mark {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--accent-visited);
+  /* Align to the visible Newsreader letters rather than their line box. */
+  translate: 0 -.11em;
+}
+.survey-brand__check { stroke: var(--survey-surface); }
 .survey-navigation { display: flex; height: 100%; align-items: center; gap: 28px; }
 .survey-navigation__link {
   height: 100%; display: inline-flex; align-items: center; gap: 7px;
@@ -504,7 +512,7 @@ main { background: var(--survey-ground); }
 @media (max-width: 768px) {
   .survey-header { height: 57px; display: flex; justify-content: space-between; padding: 0 17px; }
   .survey-brand { font-size: 1.55rem; }
-  .survey-brand__mark svg { width: 19px; }
+  .survey-brand__mark { width: 19px; height: 19px; }
   .survey-navigation { display: none; }
   .survey-header__icon { width: 40px; height: 40px; }
   .survey-mobile-nav { position: fixed; z-index: 120; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(4, 1fr); height: calc(69px + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); background: var(--survey-surface); border-top: 1px solid var(--survey-line); }

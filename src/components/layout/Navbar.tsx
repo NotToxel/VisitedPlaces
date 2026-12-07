@@ -39,7 +39,10 @@ export const Navbar: React.FC = () => {
     <>
       <header className="survey-header">
         <NavLink to="/" className="survey-brand" aria-label="VisitedPlaces home">
-          <span className="survey-brand__mark"><Map size={22} strokeWidth={1.8} /></span>
+          <svg className="survey-brand__mark" viewBox="5 5 22 22" aria-hidden="true">
+            <path fill="currentColor" d="M16 5.5a8.5 8.5 0 0 0-8.5 8.5c0 4.7 5.1 9.6 7.5 12a1.4 1.4 0 0 0 2 0c2.4-2.4 7.5-7.3 7.5-12A8.5 8.5 0 0 0 16 5.5Z" />
+            <path className="survey-brand__check" d="m12.5 14.5 2.6 2.6 5.4-5.4" fill="none" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
           <span>VisitedPlaces</span>
         </NavLink>
 

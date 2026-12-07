@@ -1,7 +1,7 @@
 # AGENTS.MD — VisitedPlaces Project Guide
 
-> **Version**: 2.7.1
-> **Last Updated**: 2026-12-06
+> **Version**: 2.7.2
+> **Last Updated**: 2026-12-07
 > **Status**: Active Development
 
 ---
@@ -260,7 +260,7 @@ We use [Semantic Versioning](https://semver.org/):
 
 ### Current Version
 
-`2.7.1` — Updated README documentation, screenshot coverage, and capture script for current features.
+`2.7.2` — Added the Checked In app icon and improved navbar alignment and favicon contrast.
 
 ### Display
 
